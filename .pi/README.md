@@ -40,6 +40,34 @@ works in every project and does not create a duplicate Shady resource in this
 checkout. Pi watches that user-level filename for theme updates; `/reload`
 explicitly refreshes it if a symlink target edit is not noticed.
 
+## Live switching inside Herdr
+
+Herdr 0.9.3 can forward the light/dark notification before refreshing its pane
+colors. Pi's first query then sees the old background, making it look as though
+`/reload` is needed after every appearance change. Install the small metadata
+retry extension alongside the themes:
+
+```sh
+mkdir -p ~/.pi/agent/extensions
+ln -s "$PWD/.pi/agent/extensions/appearance-sync.ts" ~/.pi/agent/extensions/appearance-sync.ts
+```
+
+Inspect an existing destination before replacing it. **Run `/reload` once** in
+an already-open session to load the extension. Subsequent system appearance
+changes switch Exposed/Shady automatically, without reload.
+
+The extension applies only to interactive terminal sessions with `HERDR_ENV=1`.
+It retries the existing appearance report at 250 ms and 1 s so Pi's native theme
+controller reads the refreshed colors. It never changes the saved theme,
+forces a selection, polls system preferences, reloads extensions, or sends user
+input. Manual/fixed themes are respected; pasted control sequences are ignored;
+shutdown/reload/session replacement remove its observer and timers.
+
+See [the full-path regression](../.config/exposed/README.md#native-live-switching-regression)
+for the real Herdr client/server negative control, light → dark → light test,
+and manual-theme check. This workaround can be removed after an upstream
+notification-ordering fix is verified.
+
 ## Palette and rules
 
 - Keep the terminal's background (black in the existing terminal setup).

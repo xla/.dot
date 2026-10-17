@@ -33,7 +33,9 @@ over SSH when the terminal path forwards the protocol. There is no periodic
 - Ghostty: native light/dark theme pair, `window-theme = auto`.
 - Herdr: `auto_switch = true`, complete light and dark custom tables.
 - Pi: save `"theme": "exposed/shady"` in **user** settings, preserving other
-  preferences. Themes themselves have explicit `appearance` metadata.
+  preferences. Themes themselves have explicit `appearance` metadata. Inside
+  Herdr, install the [appearance retry extension](../../.pi/README.md#live-switching-inside-herdr)
+  to handle the notification/palette ordering race described below.
 - Neovim: local theme entrypoints honor `background` rather than forcing the
   old appearance back when Neovim reloads on a terminal update. The upstream
   Shady plugin is not edited. CoC overrides belong to the theme, not late,
@@ -44,6 +46,23 @@ were live-reloaded without changing system preferences or taking focus. New
 Pi sessions use the automatic pair. **Run `/reload` in an existing Pi session**
 to load the newly added theme and saved automatic selection. Reload `.vimrc`
 or restart an existing Neovim session once to load its new entrypoints.
+
+**Herdr 0.9.3 timing workaround:** Herdr forwards Mode 2031 to child panes before
+its asynchronous host-color refresh finishes. Pi 1.0.4 prefers the reported OSC
+background over the light/dark notification, so its immediate query can read the
+old background and leave the old theme active. `/reload` appeared to fix this
+because it queried again after the colors settled.
+
+`.pi/agent/extensions/appearance-sync.ts` observes terminal metadata only in
+interactive Pi sessions inside Herdr. It replays just the appearance report at
+250 ms and 1 s, letting Pi's **native** controller re-query refreshed colors.
+A newer report cancels older retries. It does not poll macOS, reload Pi, call
+models, write settings, force a theme, consume keystrokes, or replay pasted text.
+Static/manual themes remain static; RPC/print/direct-terminal sessions are
+untouched. Resources are removed on shutdown/reload/session replacement. This
+is a bounded local-path workaround, not a guarantee for arbitrarily delayed or
+stripped notifications. After installing the extension, **one `/reload`** loads
+it; subsequent light/dark changes require no reload.
 
 If appearance notifications are stripped by another multiplexer or an old
 terminal, live switching cannot be guaranteed by a color file. Use a supported
@@ -144,6 +163,27 @@ queries, and sends light → dark → light Mode 2031 notifications. It verifies
 automatic Exposed → Shady → Exposed, not just a theme-name resolver or a manual
 `colorscheme` command. No model is called, system setting is changed, or input
 sent to the user's actual terminal. Run it as a background task in Pi.
+
+The direct-PTY test does **not** exercise a multiplexer. For the actual Herdr
+client/server → Pi path, use the additional regression:
+
+```sh
+node .pi/scripts/validate-appearance-sync.mjs
+python3 .config/exposed/herdr-switching.py --expect-stale
+python3 .config/exposed/herdr-switching.py --extension .pi/agent/extensions/appearance-sync.ts
+python3 .config/exposed/herdr-switching.py --extension .pi/agent/extensions/appearance-sync.ts --fixed-theme shady
+```
+
+Run the Herdr regressions as background tasks. Each creates a **private named
+Herdr session** under temporary config/state/agent directories and shuts down
+only that session. The emulated host sends exactly one report per transition,
+with OSC replies delayed by 80 ms. The negative control reproduces stale Exposed
+in dark mode without the extension; the positive control verifies
+Exposed → Shady → Exposed without reload, unchanged saved automatic selection,
+and a manual CLI theme that stays fixed. The offline Node test covers bounded
+retries, debounce, fragmented reports, paste/input preservation, and cleanup
+(Node 22.18+ for native TypeScript stripping). No system preference, user pane,
+focus, trust record, credentials, or model API is used or changed.
 
 ### Actual Pi-in-Herdr session
 

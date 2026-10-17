@@ -31,7 +31,7 @@ export default function(pi: ExtensionAPI) {
     streamSimple() { throw new Error("Appearance probe must never call a model"); }
   });
   pi.on("session_start", (_event, ctx) => {
-    timer = setInterval(() => writeFileSync(process.env.EXPOSED_PROBE_FILE!, JSON.stringify({theme:ctx.ui.theme.name})), 100);
+    timer = setInterval(() => writeFileSync(process.env.EXPOSED_PROBE_FILE!, JSON.stringify({theme:ctx.ui.theme.name,mode:ctx.mode,herdr:process.env.HERDR_ENV,tty:process.stdin.isTTY})), 100);
   });
   pi.on("session_shutdown", () => { if (timer) clearInterval(timer); });
 }
@@ -127,20 +127,25 @@ def exercise(name, argv, env, status):
                 child.wait(timeout=5)
         os.close(master)
 
-with tempfile.TemporaryDirectory(prefix='exposed-terminal-') as temp:
-    temp = Path(temp)
-    env = {k: v for k, v in os.environ.items() if not k.startswith('HERDR_') and k not in ['PI_SESSION_FILE', 'PI_SESSION_ID']}
-    env.update(TERM='xterm-256color', COLORTERM='truecolor', COLORFGBG='0;15', PI_OFFLINE='1')
-    state = temp / 'nvim.json'
-    lua = f'vim.fn.timer_start(100,function() vim.fn.writefile({{vim.json.encode({{theme=vim.g.colors_name}})}},{json.dumps(str(state))}) end,{{["repeat"]=-1}})'
-    exercise('Neovim', ['nvim', '--cmd', 'let g:coc_start_at_startup=0', '-c', 'lua ' + lua], env, state)
-    agent = temp / 'agent'
-    (agent / 'themes').mkdir(parents=True)
-    for name in ['exposed', 'shady']:
-        (agent / 'themes' / f'{name}.json').symlink_to(ROOT / f'.pi/agent/themes/{name}.json')
-    (agent / 'settings.json').write_text(json.dumps({'theme': 'exposed/shady', 'quietStartup': True, 'packages': []}))
-    probe = temp / 'probe.ts'
-    probe.write_text(PROBE)
-    env.update(PI_CODING_AGENT_DIR=str(agent), EXPOSED_PROBE_FILE=str(temp / 'pi.json'))
-    exercise('Pi', ['pi', '--no-approve', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files',
-                    '--extension', str(probe), '--provider', 'exposed-probe', '--model', 'idle', '--thinking', 'off'], env, temp / 'pi.json')
+def main():
+    with tempfile.TemporaryDirectory(prefix='exposed-terminal-') as temp:
+        temp = Path(temp)
+        env = {k: v for k, v in os.environ.items() if not k.startswith('HERDR_') and k not in ['PI_SESSION_FILE', 'PI_SESSION_ID']}
+        env.update(TERM='xterm-256color', COLORTERM='truecolor', COLORFGBG='0;15', PI_OFFLINE='1')
+        state = temp / 'nvim.json'
+        lua = f'vim.fn.timer_start(100,function() vim.fn.writefile({{vim.json.encode({{theme=vim.g.colors_name}})}},{json.dumps(str(state))}) end,{{["repeat"]=-1}})'
+        exercise('Neovim', ['nvim', '--cmd', 'let g:coc_start_at_startup=0', '-c', 'lua ' + lua], env, state)
+        agent = temp / 'agent'
+        (agent / 'themes').mkdir(parents=True)
+        for name in ['exposed', 'shady']:
+            (agent / 'themes' / f'{name}.json').symlink_to(ROOT / f'.pi/agent/themes/{name}.json')
+        (agent / 'settings.json').write_text(json.dumps({'theme': 'exposed/shady', 'quietStartup': True, 'packages': []}))
+        probe = temp / 'probe.ts'
+        probe.write_text(PROBE)
+        env.update(PI_CODING_AGENT_DIR=str(agent), EXPOSED_PROBE_FILE=str(temp / 'pi.json'))
+        exercise('Pi', ['pi', '--no-approve', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files',
+                        '--extension', str(probe), '--provider', 'exposed-probe', '--model', 'idle', '--thinking', 'off'], env, temp / 'pi.json')
+
+
+if __name__ == '__main__':
+    main()
