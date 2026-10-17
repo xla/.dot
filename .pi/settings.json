@@ -1,0 +1,10 @@
+{
+  "packages": [
+    "npm:pi-better-sandbox",
+    "npm:pi-better-subagents",
+    "npm:pi-better-background-tasks",
+    "npm:pi-better-ssh",
+    "npm:pi-better-goal",
+    "npm:pi-better-plan"
+  ]
+}
