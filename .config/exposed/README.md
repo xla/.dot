@@ -80,6 +80,39 @@ pi --use-theme exposed
 Preview Exposed in a light terminal: Pi's unstyled text and the pane canvas
 still use the host terminal defaults.
 
+## Diagnosing Ghostty colour loss
+
+While the problem is visible, **before reloading settings**, run this in the
+**affected terminal or Herdr pane**:
+
+```sh
+python3 ~/.config/ghostty/check-colours.py --json
+```
+
+This makes read-only OSC foreground/background/ANSI queries and an appearance
+query, then compares the replies with the configured Exposed or Shady palette.
+It restores terminal input settings even on interruption or timeout. It does
+not set colours, enable appearance notifications, reload apps, change system
+preferences, or run in the background. Python 3.9+ on macOS/Linux is required.
+
+If appearance reporting itself is wrong or unavailable, specify the actual
+mode with `--theme exposed` (light) or `--theme shady` (dark). Exit status 0 means
+all 18 reported colours match; 1 means mismatched/missing colours; 2 means the
+terminal could not be queried or the expected appearance could not be selected.
+
+A passing report does **not** prove the screen is rendering correctly: TUIs
+can paint explicit truecolour backgrounds/text independently of Ghostty's
+palette, and reported colours do not measure rendered pixels. Keep a screenshot
+and note whether the problem affects a plain shell, Herdr, Neovim, or Pi, and
+whether the switch came from macOS Appearance or an application's theme menu.
+This distinction is needed before choosing a terminal or application fix.
+
+The diagnostic's offline tests use only private PTYs:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ~/.config/ghostty/tests -v
+```
+
 ## Contrast contract
 
 The guarantee is **test-enforced contrast for theme-controlled text on the
