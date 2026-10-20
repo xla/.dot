@@ -6,6 +6,10 @@ window-theme = auto
 
 # Preserve exact palette/app colors, matching Kitty (no contrast recoloring).
 minimum-contrast = 1
+
 # Keep surfaces opaque and unfocused panes unfaded.
 background-opacity = 1
 unfocused-split-opacity = 1
+
+focus-follows-mouse = true
+mouse-hide-while-typing = 1
