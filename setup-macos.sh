@@ -219,6 +219,13 @@ run mkdir -p "$HOME/.local/bin" "$HOME/.vim/tmp/swap" "$HOME/.vim/tmp/undo"
 run "$PYTHON_BIN/python3" -m venv "$HOME/.venvs/neovim"
 run "$HOME/.venvs/neovim/bin/python" -m pip install --upgrade pip pynvim
 
+log 'Neovim Ruby and Perl providers'
+# Paths must match g:ruby_host_prog / $PERL5LIB in .vim/init.vim.
+run mkdir -p "$HOME/.local/share/gem/ruby" "$HOME/perl5"
+run env GEM_HOME="$HOME/.local/share/gem/ruby" "$BREW_PREFIX/opt/ruby/bin/gem" install --no-document neovim
+run env PERL_MM_OPT="INSTALL_BASE=$HOME/perl5" PERL_MB_OPT="--install_base $HOME/perl5" \
+    "$BREW_PREFIX/bin/cpanm" --notest --local-lib "$HOME/perl5" Neovim::Ext
+
 log 'Rust stable toolchain'
 if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
     # This also handles a stale Homebrew rustup-init symlink from older setups.
@@ -277,6 +284,8 @@ log 'Checking fish and toolchain startup'
 run "$BREW_PREFIX/bin/fish" --no-execute "$ROOT/.config/fish/config.fish"
 run "$BREW_PREFIX/bin/fish" -c 'for tool in pi herdr gh nvim node npm python3 rg fzy fzf tree-sitter terraform-ls lua-language-server gopls goimports gofumpt staticcheck govulncheck dlv gotests gomodifytags impl gotestsum golangci-lint cargo rustc rust-analyzer rustfmt bacon taplo; command -q $tool; or exit 1; end'
 run "$HOME/.venvs/neovim/bin/python" -c 'import pynvim'
+run env GEM_HOME="$HOME/.local/share/gem/ruby" "$HOME/.local/share/gem/ruby/bin/neovim-ruby-host" --version
+run env PERL5LIB="$HOME/perl5/lib/perl5" "$BREW_PREFIX/opt/perl/bin/perl" -MNeovim::Ext -e 1
 run "$HOME/.cargo/bin/rust-analyzer" --version
 run "$HOME/.local/bin/gopls" version
 run "$BREW_PREFIX/bin/pi" --version

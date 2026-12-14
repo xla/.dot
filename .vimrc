@@ -137,6 +137,11 @@ if has('macunix')
   let s:brew_prefix = isdirectory('/opt/homebrew') ? '/opt/homebrew' : '/usr/local'
   let $PATH = expand('~/.local/bin') . ':' . expand('~/.cargo/bin') . ':' . s:brew_prefix . '/bin:' . $PATH
   let g:python3_host_prog = expand('$HOME/.venvs/neovim/bin/python')
+  " Ruby and Perl providers are installed by setup-macos.sh.
+  let $GEM_HOME = expand('~/.local/share/gem/ruby')
+  let g:ruby_host_prog = expand('$HOME/.local/share/gem/ruby/bin/neovim-ruby-host')
+  let g:perl_host_prog = s:brew_prefix . '/opt/perl/bin/perl'
+  let $PERL5LIB = expand('~/perl5/lib/perl5')
 endif
 
 

@@ -14,6 +14,9 @@ brew "tree-sitter" # nvim-treesitter parser generation (not the npm package)
 # Language runtimes / servers. Rust is managed separately by rustup.
 brew "node"
 brew "python"
+brew "ruby"  # Neovim Ruby provider (macOS system Ruby is too old/read-only)
+brew "perl"  # Neovim Perl provider
+brew "cpanminus"
 brew "go"
 brew "golangci-lint"
 brew "terraform-ls"
