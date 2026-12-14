@@ -164,8 +164,42 @@ for file in \
     karabiner/assets/complex_modifications/1542039256.json; do
     link "$ROOT/.config/$file" "$HOME/.config/$file"
 done
-for file in settings.json themes/exposed.json themes/shady.json; do
+for file in themes/exposed.json themes/shady.json; do
     link "$ROOT/.pi/agent/$file" "$HOME/.pi/agent/$file"
+done
+# Pi rewrites settings.json (model, changelog version), so it is a local copy
+# seeded with only the repo's base settings; other keys are preserved.
+seed_pi_settings() {
+    local base="$ROOT/.pi/agent/settings.base.json" target="$HOME/.pi/agent/settings.json"
+    if [ ! -e "$base" ]; then
+        printf 'Missing source: %s\n' "$base" >&2
+        exit 1
+    fi
+    run mkdir -p "$(dirname "$target")"
+    if [ -L "$target" ] && [ ! -e "$target" ]; then
+        run rm "$target"
+    elif [ -L "$target" ]; then
+        # Replace a legacy symlink with a regular copy of its current contents.
+        run cp "$target" "$target.tmp"
+        run mv -f "$target.tmp" "$target"
+    fi
+    run python3 - "$base" "$target" <<'PY'
+import json, os, sys
+base, target = sys.argv[1:]
+settings = {}
+if os.path.exists(target):
+    with open(target) as f:
+        settings = json.load(f)
+settings.update(json.load(open(base)))
+with open(target, "w") as f:
+    json.dump(settings, f, indent=2)
+    f.write("\n")
+PY
+}
+seed_pi_settings
+# Link each skill individually so locally installed skills (e.g. rex) survive.
+for skill in conventional-commit unslop; do
+    link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"
 done
 link "$ROOT/.cargo/config.toml" "$HOME/.cargo/config.toml"
 # VS Code uses Application Support rather than ~/.config/Code on macOS.

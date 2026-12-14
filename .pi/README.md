@@ -12,10 +12,11 @@ Shady in dark mode**; this guide documents the Shady palette.
 
 ## Install and select
 
-`./setup-macos.sh` (including `--links-only`) links both themes and the
-repository's `.pi/agent/settings.json`, selecting `exposed/shady` automatically.
-Existing settings/theme files are backed up, not merged; the repo takes precedence.
-Credentials and sessions are not replaced. Editing linked settings changes the repo.
+`./setup-macos.sh` (including `--links-only`) links both themes and merges
+`.pi/agent/settings.base.json` into `~/.pi/agent/settings.json`, selecting
+`exposed/shady` automatically. Other settings (such as the default model) stay
+local and untracked. Existing theme files are backed up; the repo takes
+precedence. Credentials and sessions are not replaced.
 
 For a manual theme-only installation, from this dotfiles checkout:
 

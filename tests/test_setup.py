@@ -29,7 +29,7 @@ class SetupTests(unittest.TestCase):
         sources = set(tracked) | {
             "setup-macos.sh", "Brewfile", "Brewfile.apps",
             ".config/alacritty/alacritty.toml", "scripts/bootstrap-nvim.lua",
-            ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.json",
+            ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
         }
         for relative in filter(None, sources):
             source = ROOT / relative
@@ -137,11 +137,34 @@ class SetupTests(unittest.TestCase):
                          "old light theme")
         self.run_setup("--links-only")
         self.assertEqual(list((self.home / ".dotfiles-backups").iterdir()), backups)
-        self.assertTrue((self.home / ".pi/agent/settings.json").is_symlink())
+        settings = self.home / ".pi/agent/settings.json"
+        self.assertFalse(settings.is_symlink())
+        self.assertEqual(json.loads(settings.read_text()), {"theme": "exposed/shady"})
         self.assertTrue((self.home / ".config/herdr/config.toml").is_symlink())
 
+    def test_pi_settings_are_local_and_keep_model_choices(self):
+        settings = self.home / ".pi/agent/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"theme": "old", "defaultModel": "mine"}))
+        self.run_setup("--links-only")
+        self.assertEqual(json.loads(settings.read_text()),
+                         {"theme": "exposed/shady", "defaultModel": "mine"})
+        self.assertFalse(settings.is_symlink())
+
+    def test_legacy_pi_settings_symlink_becomes_local_copy(self):
+        settings = self.home / ".pi/agent/settings.json"
+        settings.parent.mkdir(parents=True)
+        legacy = self.repo / "legacy.json"
+        legacy.write_text(json.dumps({"defaultModel": "mine"}))
+        settings.symlink_to(legacy)
+        self.run_setup("--links-only")
+        self.assertFalse(settings.is_symlink())
+        self.assertEqual(json.loads(settings.read_text()),
+                         {"theme": "exposed/shady", "defaultModel": "mine"})
+        self.assertEqual(json.loads(legacy.read_text()), {"defaultModel": "mine"})
+
     def test_repo_agent_configs_override_preferences_but_preserve_state(self):
-        managed = (".pi/agent/settings.json", ".pi/agent/themes/exposed.json",
+        managed = (".pi/agent/themes/exposed.json",
                    ".pi/agent/themes/shady.json", ".config/herdr/config.toml")
         state = (".pi/agent/auth.json", ".pi/agent/sessions/local.jsonl",
                  ".config/herdr/session.json", ".config/herdr/herdr-server.log")
@@ -160,8 +183,6 @@ class SetupTests(unittest.TestCase):
             self.assertEqual((self.home / relative).read_text(), "old local contents")
             self.assertFalse((self.home / relative).is_symlink())
             self.assertFalse((self.repo / relative).exists())
-        self.assertEqual(json.loads((self.home / ".pi/agent/settings.json").read_text()),
-                         {"theme": "exposed/shady"})
         self.run_setup("--links-only")
         self.assertEqual(list((self.home / ".dotfiles-backups").iterdir()), backups)
         dry = self.run_setup("--dry-run", "--no-shell")

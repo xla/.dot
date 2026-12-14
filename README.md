@@ -16,6 +16,28 @@ chrome and readable agent-state colors, with a real Pi-in-Herdr session test.
 for Neovim, Ghostty, Pi, and Herdr. All four follow system-aware terminal
 appearance, choosing Exposed in light mode and Shady in dark mode.
 
+## Shady for Rex
+
+Rex for macOS imports Ghostty themes directly. Use the existing
+[Shady palette](.config/ghostty/themes/shady) so Rex and Ghostty share the same
+terminal colors without maintaining two copies.
+
+In Rex, open **Settings → Themes → Import Theme**, choose
+`~/.dot/.config/ghostty/themes/shady` (adjust for your checkout location), then
+select **shady** under **Dark Mode → Dark theme**. Leave the light theme as-is.
+If Rex doesn't pick up Shady's selection colors, set the background to `#fffacd`
+and the foreground to `#000000` under **Settings → Terminal → Selection**.
+
+If Remote Control is already enabled, the CLI can import and select the theme
+in one step (run from the checkout with one Rex app connected):
+
+```sh
+rex do client.theme.import path="$PWD/.config/ghostty/themes/shady"
+```
+
+Rex stores the imported palette in the app, not in `init.lua`. Re-import the
+file after palette changes; `setup-macos.sh` does not change Rex's theme settings.
+
 ## Set up a Mac
 
 Clone this repository somewhere permanent, then run as your normal user:
@@ -100,10 +122,14 @@ Setup links only the relevant, checked-in macOS configs:
 - `~/.cargo/config.toml` (its Linux-only target section has no effect on macOS).
 - VS Code settings in `~/Library/Application Support/Code/User/settings.json`.
 
-The repository is authoritative for these managed configs, including Pi's
-`~/.pi/agent/settings.json`, both user themes, and `~/.config/herdr/config.toml`.
+The repository is authoritative for these managed configs, including both Pi
+user themes and `~/.config/herdr/config.toml`.
 Existing personal preferences in those files are backed up, not merged. Edit the
-checkout to customize them; changing a linked settings file changes the repo.
+checkout to customize them; changing a linked file changes the repo.
+
+Pi's `~/.pi/agent/settings.json` is the exception: Pi rewrites it (default
+model, changelog version), so it is a local file. Setup only merges the keys from
+`.pi/agent/settings.base.json` (the theme) into it and keeps everything else.
 
 Existing files, directories and broken symlinks at those destinations are moved
 to `~/.dotfiles-backups/<timestamp>-<pid>/`, preserving their relative paths.
