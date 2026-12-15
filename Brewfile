@@ -9,7 +9,7 @@ brew "fzf"
 brew "less" # fish's LESS=--use-color needs GNU less
 brew "htop"
 brew "llvm"
-brew "tree-sitter" # nvim-treesitter parser generation (not the npm package)
+brew "tree-sitter-cli" # nvim-treesitter parser builds; the "tree-sitter" formula is only the library
 
 # Language runtimes / servers. Rust is managed separately by rustup.
 brew "node"
