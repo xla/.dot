@@ -342,10 +342,12 @@ if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
 
     @unittest.skipUnless(shutil.which("gopls"), "gopls not installed")
     def test_gopls_settings_match_installed_server_schema(self):
+        # gopls emits raw control characters (tabs) inside doc strings.
         api = json.loads(subprocess.check_output(
-            [shutil.which("gopls"), "api-json"], text=True, timeout=15))
+            [shutil.which("gopls"), "api-json"], text=True, timeout=15), strict=False)
+        # Strip whole-line comments only: "//" also occurs inside URL strings.
         settings = json.loads(re.sub(
-            r"//[^\n]*", "", (self.repo / ".vim/coc-settings.json").read_text()))
+            r"(?m)^\s*//[^\n]*", "", (self.repo / ".vim/coc-settings.json").read_text()))
         configured = settings["go.goplsOptions"]
         available = {option["Name"] for options in api["Options"].values()
                      for option in options}
