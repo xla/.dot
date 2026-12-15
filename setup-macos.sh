@@ -219,7 +219,7 @@ run env PI_CODING_AGENT_DIR="$HOME/.pi/agent" "$BREW_PREFIX/bin/herdr" integrati
 
 log 'Neovim Python provider'
 run mkdir -p "$HOME/.local/bin" "$HOME/.vim/tmp/swap" "$HOME/.vim/tmp/undo"
-run "$PYTHON_BIN/python3" -m venv "$HOME/.venvs/neovim"
+run "$PYTHON_BIN/python" -m venv "$HOME/.venvs/neovim"
 run "$HOME/.venvs/neovim/bin/python" -m pip install --upgrade pip pynvim
 
 log 'Neovim Ruby and Perl providers'

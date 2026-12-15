@@ -237,9 +237,21 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(prefix / "bin/node"))
 
+    def test_homebrew_python_libexec_has_the_command_setup_runs(self):
+        brew = shutil.which("brew")
+        if brew is None:
+            self.skipTest("Homebrew not installed")
+        prefix = subprocess.run([brew, "--prefix", "python"], capture_output=True,
+                                text=True, timeout=30).stdout.strip()
+        if not prefix or not Path(prefix).is_dir():
+            self.skipTest("Homebrew Python not installed")
+        self.assertTrue(os.access(Path(prefix) / "libexec/bin/python", os.X_OK))
+
     def test_python_provider_uses_homebrew_unversioned_commands(self):
         result = self.run_setup("--dry-run", "--no-shell")
-        self.assertIn("/opt/python@3/libexec/bin/python3 -m venv", result.stdout)
+        # libexec/bin holds only the unversioned names (python, pip): no python3.
+        self.assertIn("/opt/python@3/libexec/bin/python -m venv", result.stdout)
+        self.assertNotIn("libexec/bin/python3 -m venv", result.stdout)
         self.assertNotIn("/homebrew/bin/python3 -m venv", result.stdout)
         self.assertIn("$brew_prefix/opt/python@3/libexec/bin",
                       (self.repo / ".config/fish/config.fish").read_text())
