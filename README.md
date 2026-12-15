@@ -56,7 +56,7 @@ Keep the checkout in place: your home configuration will be symlinked to it.
 Options:
 
 ```sh
-./setup-macos.sh --apps       # also install the GUI apps listed below
+./setup-macos.sh --no-apps    # skip the GUI apps listed below
 ./setup-macos.sh --no-shell   # install everything, but don't change your login shell
 ./setup-macos.sh --links-only # link configs only; no downloads, installs or shell changes
 ```
@@ -74,7 +74,7 @@ opens Apple's installer; finish it and rerun setup.
   ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, LLVM,
   Tree-sitter CLI, Node/npm, Python, Go, golangci-lint, Terraform LS and LuaLS.
 - **Pi coding agent and Herdr** through Homebrew (`pi-coding-agent` and `herdr`),
-  included in the default installation without `--apps`. Setup checks that both
+  included in every installation, including `--no-apps`. Setup checks that both
   commands are available in fish and that their version commands succeed.
 - **Neovim's Python provider**: `pynvim` in `~/.venvs/neovim`. No packages are
   installed into the system Python. Neovim >= 0.12 is required by the current
@@ -99,9 +99,9 @@ schema, with its private downloader disabled. Project ESLint/Prettier configs
 and dependencies still belong in each project's `package.json`. In particular,
 Prettier only formats projects with a config (`prettier.requireConfig`).
 
-`Brewfile.apps` is optional and installs only **Ghostty, Dropbox, BetterDisplay,
-ChatGPT, Zen Browser, Brave Browser and Firefox**. Existing app configurations
-are still linked even without `--apps`; kitty, Alacritty, Karabiner and VS Code
+`Brewfile.apps` is installed by default (skip with `--no-apps`) and contains only **Ghostty, Dropbox, BetterDisplay,
+ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code and Rectangle**. Existing app configurations
+are still linked even with `--no-apps`; kitty, Alacritty, Karabiner and VS Code
 are not installed by setup. If you install Karabiner separately, its
 input-monitoring/accessibility permissions must be approved in macOS.
 The terminal configs use **PragmataPro**, a commercial font: install your licensed

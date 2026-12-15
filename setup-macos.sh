@@ -6,17 +6,17 @@ trap 'printf "\nSetup failed at line %s. Fix the error above and rerun.\n" "$LIN
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DRY_RUN=0
 LINKS_ONLY=0
-APPS=0
+APPS=1
 CHANGE_SHELL=1
 BACKUP_ROOT="$HOME/.dotfiles-backups/$(date +%Y%m%d-%H%M%S)-$$"
 
 usage() {
     printf '%s\n' \
-        'Usage: ./setup-macos.sh [--dry-run] [--links-only] [--apps] [--no-shell]' \
+        'Usage: ./setup-macos.sh [--dry-run] [--links-only] [--no-apps] [--no-shell]' \
         '' \
         '  --dry-run     Print actions without changing anything (works on any OS).' \
         '  --links-only  Only link configs; do not install tools or change the shell.' \
-        '  --apps        Install Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave and Firefox.' \
+        '  --no-apps     Skip Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave, Firefox, Alfred, Claude, Claude Code and Rectangle.' \
         '  --no-shell    Do not register fish or change your login shell.' \
         '' \
         'Existing configs are backed up under ~/.dotfiles-backups before linking.'
@@ -26,7 +26,7 @@ for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=1 ;;
         --links-only) LINKS_ONLY=1 ;;
-        --apps) APPS=1 ;;
+        --no-apps) APPS=0 ;;
         --no-shell) CHANGE_SHELL=0 ;;
         --help|-h) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -311,6 +311,13 @@ if [ "$CHANGE_SHELL" -eq 1 ]; then
         current_shell="$(dscl . -read "/Users/$(id -un)" UserShell | awk '{print $2}')"
         if [ "$current_shell" != "$FISH" ]; then run chsh -s "$FISH"; fi
     fi
+fi
+
+if [ "$LINKS_ONLY" -eq 0 ]; then
+    log 'Configuring fast keyboard repeat (re-login required to take full effect)'
+    run defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
+    run defaults write NSGlobalDomain KeyRepeat -int 1
+    run defaults write NSGlobalDomain InitialKeyRepeat -int 10
 fi
 
 log 'Setup complete. Open a new terminal, then run nvim.'

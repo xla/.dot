@@ -251,13 +251,14 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(entries, [
             'cask "ghostty"', 'cask "dropbox"', 'cask "betterdisplay"',
             'cask "chatgpt"', 'cask "zen"', 'cask "brave-browser"', 'cask "firefox"',
+            'cask "alfred"', 'cask "claude"', 'cask "claude-code"', 'cask "rectangle"',
         ])
 
     def test_pi_and_herdr_are_in_default_installation(self):
         entries = (self.repo / "Brewfile").read_text().splitlines()
         self.assertIn('brew "pi-coding-agent"', entries)
         self.assertIn('brew "herdr"', entries)
-        result = self.run_setup("--dry-run", "--no-shell")
+        result = self.run_setup("--dry-run", "--no-shell", "--no-apps")
         self.assertNotIn("Brewfile.apps", result.stdout)
         self.assertIn("/bin/pi --version", result.stdout)
         self.assertIn("/bin/herdr --version", result.stdout)
@@ -266,7 +267,7 @@ class SetupTests(unittest.TestCase):
 
     def test_full_dry_run_has_no_side_effects(self):
         (self.home / ".vimrc").write_text("untouched")
-        result = self.run_setup("--dry-run", "--apps")
+        result = self.run_setup("--dry-run")
         self.assertIn("Brewfile.apps", result.stdout)
         self.assertIn("DOTFILES_NVIM_STAGE=plugins", result.stdout)
         self.assertIn("DOTFILES_NVIM_STAGE=editor", result.stdout)
