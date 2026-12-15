@@ -30,6 +30,7 @@ class SetupTests(unittest.TestCase):
             "setup-macos.sh", "Brewfile", "Brewfile.apps",
             ".config/alacritty/alacritty.toml", "scripts/bootstrap-nvim.lua",
             ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
+            ".claude/settings.base.json", ".claude/statusline.sh",
         }
         for relative in filter(None, sources):
             source = ROOT / relative
@@ -162,6 +163,35 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(json.loads(settings.read_text()),
                          {"theme": "exposed/shady", "defaultModel": "mine"})
         self.assertEqual(json.loads(legacy.read_text()), {"defaultModel": "mine"})
+
+    def test_claude_settings_are_local_and_keep_credentials(self):
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"env": {"TOKEN": "secret"}, "model": "mine"}))
+        self.run_setup("--links-only")
+        merged = json.loads(settings.read_text())
+        self.assertFalse(settings.is_symlink())
+        self.assertEqual(merged["env"], {"TOKEN": "secret"})
+        self.assertEqual(merged["model"], "mine")
+        self.assertEqual(merged["statusLine"]["command"], "~/.claude/statusline.sh")
+        self.assertEqual((self.home / ".claude/statusline.sh").resolve(),
+                         self.repo / ".claude/statusline.sh")
+
+    def test_claude_base_settings_hold_no_credentials(self):
+        base = json.loads((ROOT / ".claude/settings.base.json").read_text())
+        self.assertFalse({"env", "permissions", "apiKeyHelper"} & base.keys())
+
+    @unittest.skipUnless(shutil.which("jq"), "jq not installed")
+    def test_claude_statusline_renders_one_line(self):
+        payload = json.dumps({
+            "model": {"display_name": "Opus"}, "workspace": {"current_dir": "/x/my-app"},
+            "context_window": {"used_percentage": 42.7},
+            "cost": {"total_cost_usd": 0.0213, "total_duration_ms": 62400},
+        })
+        out = subprocess.run([str(ROOT / ".claude/statusline.sh")], input=payload,
+                             capture_output=True, text=True, check=True).stdout
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+        self.assertEqual(plain, "[Opus] my-app " + "█" * 10 + " 42% | $0.02 | 1m 2s")
 
     def test_repo_agent_configs_override_preferences_but_preserve_state(self):
         managed = (".pi/agent/themes/exposed.json",

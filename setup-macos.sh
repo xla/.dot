@@ -167,10 +167,11 @@ done
 for file in themes/exposed.json themes/shady.json; do
     link "$ROOT/.pi/agent/$file" "$HOME/.pi/agent/$file"
 done
-# Pi rewrites settings.json (model, changelog version), so it is a local copy
-# seeded with only the repo's base settings; other keys are preserved.
-seed_pi_settings() {
-    local base="$ROOT/.pi/agent/settings.base.json" target="$HOME/.pi/agent/settings.json"
+# Pi and Claude Code rewrite their settings.json (model, changelog version, and
+# for Claude, API credentials that must never be committed), so each is a local
+# copy seeded with only the repo's base settings; other keys are preserved.
+seed_settings() {
+    local base="$1" target="$2"
     if [ ! -e "$base" ]; then
         printf 'Missing source: %s\n' "$base" >&2
         exit 1
@@ -196,7 +197,9 @@ with open(target, "w") as f:
     f.write("\n")
 PY
 }
-seed_pi_settings
+seed_settings "$ROOT/.pi/agent/settings.base.json" "$HOME/.pi/agent/settings.json"
+link "$ROOT/.claude/statusline.sh" "$HOME/.claude/statusline.sh"
+seed_settings "$ROOT/.claude/settings.base.json" "$HOME/.claude/settings.json"
 # Link each skill individually so locally installed skills (e.g. rex) survive.
 for skill in conventional-commit unslop; do
     link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"

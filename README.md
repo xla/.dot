@@ -130,6 +130,11 @@ checkout to customize them; changing a linked file changes the repo.
 Pi's `~/.pi/agent/settings.json` is the exception: Pi rewrites it (default
 model, changelog version), so it is a local file. Setup only merges the keys from
 `.pi/agent/settings.base.json` (the theme) into it and keeps everything else.
+Claude Code's `~/.claude/settings.json` works the same way: it holds local
+credentials (`env`), permissions and the model, so it is never tracked. Setup
+merges `.claude/settings.base.json` (status line, theme, editor mode) into it and
+links `~/.claude/statusline.sh`, a one-line status line showing model, folder,
+git branch, a context bar, session cost and duration.
 
 Existing files, directories and broken symlinks at those destinations are moved
 to `~/.dotfiles-backups/<timestamp>-<pid>/`, preserving their relative paths.
