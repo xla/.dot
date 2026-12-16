@@ -58,3 +58,22 @@ call s:solo('@shady.operator.rust',       'Operator')    " generics' <>, ->, =>,
 call s:solo('@shady.path_separator.rust', 'Grey')        " :: : rustModPathSep
 call s:solo('@shady.delimiter.rust',      'Delimiter')   " pub(crate)'s ( )
 call s:solo('@shady.plain.rust',          'Normal')      " .. ..= @
+
+" Go: go.vim (no g:go_highlight_* options) colours only keywords, builtin
+" types (Type), nil/iota (goPredefinedIdentifiers -> Constant), case/default
+" (goLabel -> Label), strings, numbers, comments and format specifiers.
+" Everything else is plain: names, calls, fields, packages, punctuation and
+" operators.
+for s:capture in ['type', 'type.definition', 'property', 'module', 'constant',
+      \ 'constructor', 'function', 'function.call', 'function.method',
+      \ 'function.method.call', 'operator', 'punctuation.bracket',
+      \ 'punctuation.delimiter']
+  execute 'hi! link @' . s:capture . '.go Normal'
+endfor
+unlet s:capture
+hi! link @constant.builtin.go Constant
+hi! link @string.regexp.go    String
+" %s and friends in Printf-style strings: goFormatSpecifier -> Special.
+hi! link @character.printf    Special
+call s:solo('@shady.label.go',    'Label')  " case, default: goLabel
+call s:solo('@shady.std_type.go', 'Type')   " float64(x), string(b): goFloats, goType

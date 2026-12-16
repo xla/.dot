@@ -301,6 +301,8 @@ vim.g.dotfiles_treesitter_languages = {
   'go', 'gomod', 'gosum', 'gowork', 'rust', 'javascript', 'typescript',
   'tsx', 'lua', 'vim', 'vimdoc', 'query', 'markdown', 'markdown_inline',
   'toml', 'html', 'css', 'svelte',
+  -- Injected into Go's Printf-style strings for format specifiers.
+  'printf',
 }
 local ok, treesitter = pcall(require, 'nvim-treesitter')
 if ok then

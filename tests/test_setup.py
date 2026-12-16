@@ -332,7 +332,7 @@ local ok, err = pcall(function()
   assert(vim.g['minpac#opt'].dir == vim.fn.expand('~/.vim'))
   assert(vim.tbl_count(vim.g['minpac#pluglist']) == 9)
   assert(vim.g['minpac#pluglist']['nvim-treesitter/nvim-treesitter'].branch == 'main')
-  assert(#vim.g.dotfiles_treesitter_languages == 18)
+  assert(#vim.g.dotfiles_treesitter_languages == 19)
   assert(#vim.g.coc_global_extensions == 10)
 end)
 if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
@@ -364,15 +364,20 @@ if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
         shady.parent.mkdir(parents=True)
         shady.write_text("hi clear\nset background=dark\nlet g:colors_name = 'shady'\n"
                          "hi Normal ctermfg=251\nhi Bright ctermfg=253\nhi Special ctermfg=109\n"
-                         "hi link Alternative Special\nhi Function ctermfg=248\nhi Type ctermfg=109\n")
+                         "hi link Alternative Special\nhi Function ctermfg=248\nhi Type ctermfg=109\n"
+                         "hi link Label Alternative\n")
         smoke = self.base / "shady.lua"
         smoke.write_text("""
 local want = { ['@module.rust'] = 'Normal', ['@type.rust'] = 'Normal',
   ['@variable.builtin.rust'] = 'Bright', ['@keyword.modifier.rust'] = 'Alternative',
-  ['@attribute.rust'] = 'Function', ['@attribute.builtin.rust'] = 'Function' }
+  ['@attribute.rust'] = 'Function', ['@attribute.builtin.rust'] = 'Function',
+  ['@type.go'] = 'Normal', ['@function.call.go'] = 'Normal',
+  ['@punctuation.bracket.go'] = 'Normal', ['@constant.builtin.go'] = 'Constant',
+  ['@character.printf'] = 'Special' }
 -- @shady.* captures are nocombine copies of their target group.
 local solo = { ['@shady.call.rust'] = 248, ['@shady.std_type.rust'] = 109,
-  ['@shady.self.rust'] = 253, ['@shady.plain.rust'] = 251 }
+  ['@shady.self.rust'] = 253, ['@shady.plain.rust'] = 251,
+  ['@shady.label.go'] = 109, ['@shady.std_type.go'] = 109 }
 local function links(expect, label)
   for group, target in pairs(want) do
     local got = vim.api.nvim_get_hl(0, { name = group, link = true }).link
@@ -413,26 +418,29 @@ if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(shutil.which("nvim"), "Neovim not installed")
-    def test_shady_rust_query_extension_is_linked_and_parses(self):
+    def test_shady_query_extensions_are_linked_and_parse(self):
         self.run_setup("--links-only")
-        query = self.repo / ".vim/after/queries/rust/highlights.scm"
-        for linked in (self.home / ".vim", self.home / ".config/nvim"):
-            self.assertTrue((linked / "after/queries/rust/highlights.scm").samefile(query))
-        # The parser and base query come from nvim-treesitter's install
+        for lang in ("rust", "go"):
+            query = self.repo / f".vim/after/queries/{lang}/highlights.scm"
+            for linked in (self.home / ".vim", self.home / ".config/nvim"):
+                self.assertTrue((linked / f"after/queries/{lang}/highlights.scm").samefile(query))
+        # The parsers and base queries come from nvim-treesitter's install
         # directory, which only exists after a full setup.
         site = Path.home() / ".local/share/nvim/site"
-        if not (site / "parser/rust.so").is_file():
-            self.skipTest("nvim-treesitter Rust parser not installed")
+        if not all((site / f"parser/{lang}.so").is_file() for lang in ("rust", "go")):
+            self.skipTest("nvim-treesitter Rust/Go parsers not installed")
         smoke = self.base / "query.lua"
         smoke.write_text("""
 local ok, err = pcall(function()
   vim.opt.runtimepath:append(vim.env.DOTFILES_TS_SITE)
-  local files = vim.treesitter.query.get_files('rust', 'highlights')
-  assert(files[#files] == vim.fn.expand('~/.config/nvim/after/queries/rust/highlights.scm'),
-    vim.inspect(files))
-  local q = vim.treesitter.query.get('rust', 'highlights')
-  local shady = vim.tbl_filter(function(c) return c:match('^shady%.') end, q.captures)
-  assert(#shady >= 10, vim.inspect(shady))
+  for lang, minimum in pairs({ rust = 10, go = 2 }) do
+    local files = vim.treesitter.query.get_files(lang, 'highlights')
+    assert(files[#files] == vim.fn.expand('~/.config/nvim/after/queries/' .. lang .. '/highlights.scm'),
+      vim.inspect(files))
+    local q = vim.treesitter.query.get(lang, 'highlights')
+    local shady = vim.tbl_filter(function(c) return c:match('^shady%.') end, q.captures)
+    assert(#shady >= minimum, lang .. ': ' .. vim.inspect(shady))
+  end
 end)
 if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
 """)
