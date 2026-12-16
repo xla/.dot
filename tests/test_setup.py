@@ -321,6 +321,21 @@ class SetupTests(unittest.TestCase):
         self.assertIn('export npm_config_prefix="$HOME/.node_modules"', setup)
         self.assertEqual(list(self.home.iterdir()), [])
 
+    def test_machine_local_skip_list_leaves_apps_uninstalled(self):
+        self.assertIn('cask "dropbox"', (self.repo / "Brewfile.apps").read_text())
+        result = self.run_setup("--dry-run", "--no-shell")
+        self.assertIn("env HOMEBREW_BUNDLE_CASK_SKIP= ", result.stdout)
+        self.assertNotIn("Skipping apps", result.stdout)
+        skip = self.home / ".config/dotfiles/skip-apps"
+        skip.parent.mkdir(parents=True)
+        skip.write_text("# not on this machine\ndropbox  # no cloud sync here\n\n  zen\n")
+        result = self.run_setup("--dry-run", "--no-shell")
+        self.assertIn("Skipping apps on this machine: dropbox zen", result.stdout)
+        self.assertIn("env HOMEBREW_BUNDLE_CASK_SKIP=dropbox\\ zen ", result.stdout)
+        self.assertIn("Brewfile.apps", result.stdout)
+        result = self.run_setup("--dry-run", "--no-shell", "--no-apps")
+        self.assertNotIn("Brewfile.apps", result.stdout)
+
     def test_pi_and_herdr_are_in_default_installation(self):
         entries = (self.repo / "Brewfile").read_text().splitlines()
         self.assertIn('brew "pi-coding-agent"', entries)

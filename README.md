@@ -104,7 +104,13 @@ Prettier only formats projects with a config (`prettier.requireConfig`).
 `Brewfile.apps` is installed by default (skip with `--no-apps`) and contains only **Ghostty, Dropbox, BetterDisplay,
 ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code and Rectangle**. Existing app configurations
 are still linked even with `--no-apps`; kitty, Alacritty and VS Code are not
-installed by setup.
+installed by setup. To leave out only some apps on one machine, list their casks,
+one per line, in `~/.config/dotfiles/skip-apps` (not tracked); setup passes them
+to `brew bundle` as `HOMEBREW_BUNDLE_CASK_SKIP`, so reruns don't reinstall them:
+
+```sh
+mkdir -p ~/.config/dotfiles && echo dropbox >> ~/.config/dotfiles/skip-apps
+```
 The terminal configs use **PragmataPro**, a commercial font: install your licensed
 copy separately, or change the configured font. It is not downloaded by setup.
 

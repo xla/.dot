@@ -17,6 +17,7 @@ usage() {
         '  --dry-run     Print actions without changing anything (works on any OS).' \
         '  --links-only  Only link configs; do not install tools or change the shell.' \
         '  --no-apps     Skip Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave, Firefox, Alfred, Claude, Claude Code and Rectangle.' \
+        '                To skip only some on this machine, list their casks in ~/.config/dotfiles/skip-apps.' \
         '  --no-shell    Do not register fish or change your login shell.' \
         '' \
         'Existing configs are backed up under ~/.dotfiles-backups before linking.'
@@ -134,7 +135,18 @@ if [ "$LINKS_ONLY" -eq 0 ]; then
     fi
     export PATH="$BREW_PREFIX/opt/llvm/bin:$BREW_PREFIX/opt/less/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.node_modules/bin:$PATH"
     run "$BREW" bundle --file="$ROOT/Brewfile"
-    if [ "$APPS" -eq 1 ]; then run "$BREW" bundle --file="$ROOT/Brewfile.apps"; fi
+    if [ "$APPS" -eq 1 ]; then
+        # Apps this machine opts out of: one cask per line in an untracked file,
+        # e.g. "dropbox". brew bundle leaves those casks alone.
+        APPS_SKIP_FILE="$XDG_CONFIG_HOME/dotfiles/skip-apps"
+        skip_apps="${HOMEBREW_BUNDLE_CASK_SKIP:-}"
+        if [ -f "$APPS_SKIP_FILE" ]; then
+            skip_apps="$skip_apps $(sed -e 's/#.*//' "$APPS_SKIP_FILE" | tr -s ' \t\n' ' ')"
+        fi
+        skip_apps="$(printf '%s' "$skip_apps" | tr -s ' ' | sed -e 's/^ //' -e 's/ $//')"
+        if [ -n "$skip_apps" ]; then printf 'Skipping apps on this machine: %s\n' "$skip_apps"; fi
+        run env HOMEBREW_BUNDLE_CASK_SKIP="$skip_apps" "$BREW" bundle --file="$ROOT/Brewfile.apps"
+    fi
     # Homebrew's unversioned Python commands live in the formula's libexec/bin,
     # not necessarily in the top-level bin (which may expose only python3.x).
     if [ "$DRY_RUN" -eq 0 ]; then
