@@ -1,14 +1,10 @@
 .DS_Store
 *.*~
 *.netrwhist*
-*fishd*
 
 .config/fish/completions
 .config/fish/fish_variables
 .config/fish/fish_history
-
-.local
-.gnupg
 
 # GitHub CLI authentication stays local.
 .config/gh/hosts.yml
@@ -17,7 +13,6 @@
 .vim/sessions
 .vim/tmp
 .vim/view
-.vim/viminfo
 
 # Offline setup tests
 __pycache__/
