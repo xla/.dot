@@ -101,9 +101,8 @@ Prettier only formats projects with a config (`prettier.requireConfig`).
 
 `Brewfile.apps` is installed by default (skip with `--no-apps`) and contains only **Ghostty, Dropbox, BetterDisplay,
 ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code and Rectangle**. Existing app configurations
-are still linked even with `--no-apps`; kitty, Alacritty, Karabiner and VS Code
-are not installed by setup. If you install Karabiner separately, its
-input-monitoring/accessibility permissions must be approved in macOS.
+are still linked even with `--no-apps`; kitty, Alacritty and VS Code are not
+installed by setup.
 The terminal configs use **PragmataPro**, a commercial font: install your licensed
 copy separately, or change the configured font. It is not downloaded by setup.
 
@@ -118,7 +117,7 @@ Setup links only the relevant, checked-in macOS configs:
   (GitHub CLI preferences, including `gh co` for `gh pr checkout`).
 - The tracked fish config, prompt/title functions and rustup startup file.
 - kitty, Ghostty (config and both Exposed/Shady themes), Alacritty (current TOML
-  and legacy YAML), htop and Karabiner.
+  and legacy YAML) and htop.
 - `~/.cargo/config.toml` (its Linux-only target section has no effect on macOS).
 - VS Code settings in `~/Library/Application Support/Code/User/settings.json`.
 

@@ -160,8 +160,7 @@ for file in \
     ghostty/themes/exposed ghostty/themes/shady \
     herdr/config.toml \
     alacritty/alacritty.yml alacritty/alacritty.toml \
-    htop/htoprc karabiner/karabiner.json \
-    karabiner/assets/complex_modifications/1542039256.json; do
+    htop/htoprc; do
     link "$ROOT/.config/$file" "$HOME/.config/$file"
 done
 for file in themes/exposed.json themes/shady.json; do
