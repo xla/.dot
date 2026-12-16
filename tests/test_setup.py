@@ -308,6 +308,19 @@ class SetupTests(unittest.TestCase):
         result = self.run_setup("--dry-run", "--links-only")
         self.assertNotIn("karabiner", result.stdout.lower())
 
+    def test_node_provider_is_installed_and_checked_outside_fish(self):
+        result = self.run_setup("--dry-run", "--no-shell")
+        out = result.stdout.replace("\\ ", " ")
+        self.assertIn("/bin/npm install --global --no-fund --no-audit neovim", out)
+        # The startup check runs Neovim without fish's npm_config_prefix.
+        self.assertIn("env -i HOME=", out)
+        self.assertIn('provider#node#Require', out)
+        vimrc = (self.repo / ".vimrc").read_text()
+        self.assertIn("let g:node_host_prog = expand('$HOME/.node_modules/bin/neovim-node-host')", vimrc)
+        setup = (self.repo / "setup-macos.sh").read_text()
+        self.assertIn('export npm_config_prefix="$HOME/.node_modules"', setup)
+        self.assertEqual(list(self.home.iterdir()), [])
+
     def test_pi_and_herdr_are_in_default_installation(self):
         entries = (self.repo / "Brewfile").read_text().splitlines()
         self.assertIn('brew "pi-coding-agent"', entries)

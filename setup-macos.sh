@@ -258,12 +258,14 @@ run mkdir -p "$HOME/.local/bin" "$HOME/.vim/tmp/swap" "$HOME/.vim/tmp/undo"
 run "$PYTHON_BIN/python" -m venv "$HOME/.venvs/neovim"
 run "$HOME/.venvs/neovim/bin/python" -m pip install --upgrade pip pynvim
 
-log 'Neovim Ruby and Perl providers'
-# Paths must match g:ruby_host_prog / $PERL5LIB in .vim/init.vim.
+log 'Neovim Ruby, Perl and Node.js providers'
+# Paths must match g:ruby_host_prog / $PERL5LIB / g:node_host_prog in .vim/init.vim.
 run mkdir -p "$HOME/.local/share/gem/ruby" "$HOME/perl5"
 run env GEM_HOME="$HOME/.local/share/gem/ruby" "$BREW_PREFIX/opt/ruby/bin/gem" install --no-document neovim
 run env PERL_MM_OPT="INSTALL_BASE=$HOME/perl5" PERL_MB_OPT="--install_base $HOME/perl5" \
     "$BREW_PREFIX/bin/cpanm" --notest --local-lib "$HOME/perl5" Neovim::Ext
+# npm_config_prefix (exported above) puts it in ~/.node_modules.
+run "$BREW_PREFIX/bin/npm" install --global --no-fund --no-audit neovim
 
 log 'Rust stable toolchain'
 if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
@@ -325,6 +327,12 @@ run "$BREW_PREFIX/bin/fish" -c 'for tool in pi herdr gh nvim node npm python3 rg
 run "$HOME/.venvs/neovim/bin/python" -c 'import pynvim'
 run env GEM_HOME="$HOME/.local/share/gem/ruby" "$HOME/.local/share/gem/ruby/bin/neovim-ruby-host" --version
 run env PERL5LIB="$HOME/perl5/lib/perl5" "$BREW_PREFIX/opt/perl/bin/perl" -MNeovim::Ext -e 1
+# Start the Node.js host the way Neovim does (node <g:node_host_prog>), from a
+# minimal environment without fish's npm_config_prefix.
+run env -i HOME="$HOME" TERM=dumb PATH="$BREW_PREFIX/bin:/usr/bin:/bin" "$BREW_PREFIX/bin/nvim" --headless \
+    --cmd 'let g:coc_start_at_startup = 0' \
+    -c 'lua local ok, err = pcall(function() local p, e = unpack(vim.fn["provider#node#Detect"]()); assert(e == "" and vim.fn.executable(p) == 1, "Node.js host: " .. (e ~= "" and e or p)); assert(vim.fn["provider#node#Require"]({ name = "node", orig_name = "node" }) > 0, "Node.js host did not start") end); if not ok then io.stderr:write(tostring(err) .. "\n"); vim.cmd("cquit 1") end' \
+    -c 'qall!'
 run "$HOME/.cargo/bin/rust-analyzer" --version
 run "$HOME/.local/bin/gopls" version
 run "$BREW_PREFIX/bin/pi" --version

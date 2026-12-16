@@ -76,9 +76,11 @@ opens Apple's installer; finish it and rerun setup.
 - **Pi coding agent and Herdr** through Homebrew (`pi-coding-agent` and `herdr`),
   included in every installation, including `--no-apps`. Setup checks that both
   commands are available in fish and that their version commands succeed.
-- **Neovim's Python provider**: `pynvim` in `~/.venvs/neovim`. No packages are
-  installed into the system Python. Neovim >= 0.12 is required by the current
-  Tree-sitter plugin.
+- **Neovim's providers**: Python (`pynvim` in `~/.venvs/neovim`; nothing is
+  installed into the system Python), Ruby, Perl and Node.js (the `neovim` npm
+  package in `~/.node_modules`, which `g:node_host_prog` points at, so it works
+  outside fish too). Setup starts the Node.js host from a minimal environment to
+  check it. Neovim >= 0.12 is required by the current Tree-sitter plugin.
 - **Rust through rustup**: stable, rust-src, rustfmt, clippy and rust-analyzer.
   A broken legacy `~/.cargo/bin/rustup` symlink is backed up before reinstalling.
 - **Go tools in `~/.local/bin`**: gopls, goimports, gofumpt, staticcheck,
