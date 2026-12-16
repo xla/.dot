@@ -133,7 +133,7 @@ if [ "$LINKS_ONLY" -eq 0 ]; then
     else
         BREW_PREFIX="${BREW%/bin/brew}"
     fi
-    export PATH="$BREW_PREFIX/opt/llvm/bin:$BREW_PREFIX/opt/less/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.node_modules/bin:$PATH"
+    export PATH="$BREW_PREFIX/opt/less/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.node_modules/bin:$PATH"
     run "$BREW" bundle --file="$ROOT/Brewfile"
     if [ "$APPS" -eq 1 ]; then
         # Apps this machine opts out of: one cask per line in an untracked file,

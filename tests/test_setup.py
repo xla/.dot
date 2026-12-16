@@ -298,6 +298,10 @@ class SetupTests(unittest.TestCase):
             'cask "alfred"', 'cask "claude"', 'cask "claude-code"', 'cask "rectangle"',
         ])
 
+    def test_no_homebrew_llvm_toolchain(self):
+        for name in ("Brewfile", "setup-macos.sh", ".config/fish/config.fish"):
+            self.assertNotIn("llvm", (self.repo / name).read_text().lower(), name)
+
     def test_btop_and_fd_are_in_default_installation(self):
         entries = (self.repo / "Brewfile").read_text().splitlines()
         self.assertIn('brew "btop"', entries)
@@ -365,12 +369,20 @@ class SetupTests(unittest.TestCase):
         (self.home / ".local/bin").mkdir(parents=True)
         (self.home / ".cargo/bin").mkdir(parents=True)
         env = dict(self.env, XDG_CONFIG_HOME=str(self.home / ".config"))
+        # Start from an environment without compiler overrides, so the check
+        # below sees only what the config itself sets.
+        for key in ("LDFLAGS", "CPPFLAGS"):
+            env.pop(key, None)
+        env["PATH"] = os.pathsep.join(p for p in env["PATH"].split(os.pathsep) if "llvm" not in p)
         result = subprocess.run(
             [shutil.which("fish"), "-c",
              'false; fish_prompt; true; fish_prompt; fish_title; fish_title printf; '
              'test "$EDITOR" = nvim; and test "$GOBIN" = "$HOME/.local/bin"; '
              'and contains -- "$HOME/.local/bin" $PATH; '
-             'and contains -- "$HOME/.cargo/bin" $PATH'],
+             'and contains -- "$HOME/.cargo/bin" $PATH; '
+             # No global compiler overrides: Apple's toolchain builds native code.
+             'and not set -q LDFLAGS; and not set -q CPPFLAGS; '
+             'and not string match -q "*llvm*" -- $PATH'],
             cwd=self.base, env=env, capture_output=True, text=True, timeout=15,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

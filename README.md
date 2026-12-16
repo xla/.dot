@@ -71,7 +71,7 @@ opens Apple's installer; finish it and rerun setup.
 ### What gets installed
 
 - **Homebrew** if missing, plus everything in `Brewfile`: fish, Neovim, Git, GitHub CLI (`gh`),
-  ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, btop, fd, LLVM,
+  ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, btop, fd,
   Tree-sitter CLI, Node/npm, Python, Go, golangci-lint, Terraform LS and LuaLS.
 - **Pi coding agent and Herdr** through Homebrew (`pi-coding-agent` and `herdr`),
   included in every installation, including `--no-apps`. Setup checks that both
