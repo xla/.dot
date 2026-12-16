@@ -272,10 +272,6 @@ function! PackInit() abort
   " language intelligence / completion / diagnostics
   call minpac#add('neoclide/coc.nvim', {'branch': 'release'})
 
-  " light syntax / filetype support where still useful
-  call minpac#add('cespare/vim-toml')
-  call minpac#add('dag/vim-fish')
-
   " theme
   call minpac#add('cloudhead/shady.vim')
 
@@ -435,11 +431,6 @@ augroup xla_filetypes
 
   " re-check file changes when focus returns or buffer is entered
   autocmd FocusGained,BufEnter * checktime
-
-  " explicit filetype guards for formats that benefit from it
-  autocmd BufNewFile,BufRead *.tsx,*.jsx setfiletype typescriptreact
-  autocmd BufNewFile,BufRead *.svelte   setfiletype svelte
-  autocmd BufNewFile,BufRead *.toml,Cargo.lock,Gopkg.lock,*/.cargo/config,*/.cargo/credentials,Pipfile setfiletype toml
 
   " Go uses tabs by convention; render them at standard Go width.
   autocmd FileType go setlocal noexpandtab tabstop=8 shiftwidth=8 softtabstop=0 nowrap
