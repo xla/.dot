@@ -82,7 +82,7 @@ or opacity has been overridden.
   utility is excluded because it renders no text.
 - All 16 Exposed ANSI foregrounds, cursor text, and selection text are checked.
 - Ghostty uses **`minimum-contrast = 1`** to preserve exact palette and application
-  colors, matching Kitty rather than recoloring Shady's darker colors. Backgrounds
+  colors, as kitty did, rather than recoloring Shady's darker colors. Backgrounds
   remain opaque; unfocused panes are not faded. Arbitrary terminal text is not
   guaranteed to meet Exposed's audited contrast floor.
 

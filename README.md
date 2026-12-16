@@ -103,8 +103,7 @@ Prettier only formats projects with a config (`prettier.requireConfig`).
 
 `Brewfile.apps` is installed by default (skip with `--no-apps`) and contains only **Ghostty, Dropbox, BetterDisplay,
 ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code and Rectangle**. Existing app configurations
-are still linked even with `--no-apps`; kitty, Alacritty and VS Code are not
-installed by setup. To leave out only some apps on one machine, list their casks,
+are still linked even with `--no-apps`. To leave out only some apps on one machine, list their casks,
 one per line, in `~/.config/dotfiles/skip-apps` (not tracked); setup passes them
 to `brew bundle` as `HOMEBREW_BUNDLE_CASK_SKIP`, so reruns don't reinstall them:
 
@@ -124,10 +123,8 @@ Setup links only the relevant, checked-in macOS configs:
 - `~/.config/git/ignore` (global ignore rules) and `~/.config/gh/config.yml`
   (GitHub CLI preferences, including `gh co` for `gh pr checkout`).
 - The tracked fish config, prompt/title functions and rustup startup file.
-- kitty, Ghostty (config and both Exposed/Shady themes), Alacritty (current TOML
-  and legacy YAML) and htop.
+- Ghostty (config and both Exposed/Shady themes) and htop.
 - `~/.cargo/config.toml` (its Linux-only target section has no effect on macOS).
-- VS Code settings in `~/Library/Application Support/Code/User/settings.json`.
 
 The repository is authoritative for these managed configs, including both Pi
 user themes and `~/.config/herdr/config.toml`.

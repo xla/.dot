@@ -168,10 +168,9 @@ for file in \
     git/ignore gh/config.yml \
     fish/config.fish fish/conf.d/rustup.fish \
     fish/functions/fish_prompt.fish fish/functions/fish_title.fish \
-    kitty/kitty.conf ghostty/config.ghostty \
+    ghostty/config.ghostty \
     ghostty/themes/exposed ghostty/themes/shady \
     herdr/config.toml \
-    alacritty/alacritty.yml alacritty/alacritty.toml \
     htop/htoprc; do
     link "$ROOT/.config/$file" "$HOME/.config/$file"
 done
@@ -253,8 +252,6 @@ for skill in conventional-commit unslop; do
     link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"
 done
 link "$ROOT/.cargo/config.toml" "$HOME/.cargo/config.toml"
-# VS Code uses Application Support rather than ~/.config/Code on macOS.
-link "$ROOT/.config/Code/User/settings.json" "$HOME/Library/Application Support/Code/User/settings.json"
 
 if [ "$LINKS_ONLY" -eq 1 ]; then
     log "Configs linked. Backups (if needed): $BACKUP_ROOT"

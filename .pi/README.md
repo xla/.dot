@@ -4,7 +4,7 @@
 `.vim/pack/minpac/start/shady.vim/colors/shady.vim`, as loaded by `.vimrc`.
 Neovim uses `notermguicolors`, so the `cterm` values—not the inherited GUI
 colors—are the reference. Named ANSI colors are resolved through the existing
-Kitty/Ghostty Shady palette in `.config/ghostty/themes/shady`.
+Ghostty Shady palette (ported from kitty) in `.config/ghostty/themes/shady`.
 
 [Exposed](../.config/exposed/README.md) is the readable light counterpart.
 The installed setup now automatically chooses **Exposed in light mode and

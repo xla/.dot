@@ -28,7 +28,7 @@ class SetupTests(unittest.TestCase):
         ).decode().split("\0")
         sources = set(tracked) | {
             "setup-macos.sh", "Brewfile", "Brewfile.apps",
-            ".config/alacritty/alacritty.toml", "scripts/bootstrap-nvim.lua",
+            "scripts/bootstrap-nvim.lua",
             ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
             ".claude/settings.json", ".claude/statusline.sh", ".claude/api-key.sh",
         }
@@ -84,8 +84,9 @@ class SetupTests(unittest.TestCase):
         self.assertEqual((self.home / ".vimrc").resolve(), self.repo / ".vimrc")
         self.assertEqual((self.home / ".config" / "nvim").resolve(), self.repo / ".vim")
         self.assertTrue((self.home / ".config" / "nvim" / "init.vim").is_file())
-        vscode = self.home / "Library/Application Support/Code/User/settings.json"
-        self.assertEqual(vscode.resolve(), self.repo / ".config/Code/User/settings.json")
+        # Configs for apps not used on macOS are not linked.
+        for gone in (".config/kitty", ".config/alacritty", "Library/Application Support/Code"):
+            self.assertFalse((self.home / gone).exists(), gone)
         self.assertEqual((self.home / ".config/fish/fish_variables").read_text(), "local state")
         self.assertFalse((self.home / ".config/spectrwm").exists())
         backup = list((self.home / ".dotfiles-backups").iterdir())
