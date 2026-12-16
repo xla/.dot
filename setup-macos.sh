@@ -167,8 +167,7 @@ done
 for file in themes/exposed.json themes/shady.json; do
     link "$ROOT/.pi/agent/$file" "$HOME/.pi/agent/$file"
 done
-# Pi and Claude Code rewrite their settings.json (model, changelog version, and
-# for Claude, API credentials that must never be committed), so each is a local
+# Pi rewrites its settings.json (model, changelog version), so it is a local
 # copy seeded with only the repo's base settings; other keys are preserved.
 seed_settings() {
     local base="$1" target="$2"
@@ -198,8 +197,46 @@ with open(target, "w") as f:
 PY
 }
 seed_settings "$ROOT/.pi/agent/settings.base.json" "$HOME/.pi/agent/settings.json"
+# Claude Code's settings.json is linked: Claude writes through the link, so
+# changes it saves (model, plugins, permissions) show up in this repository.
+# It holds no credential: api-key.sh (apiKeyHelper) reads the OpenRouter key
+# from the Keychain. Move a token out of a local settings.json first, since
+# linking replaces that file (the file itself is kept in the backups).
+SECURITY="${DOTFILES_SECURITY:-/usr/bin/security}"
+CLAUDE_KEYCHAIN_SERVICE=claude-code-openrouter
+migrate_claude_token() {
+    local settings="$HOME/.claude/settings.json"
+    if [ ! -f "$settings" ] || [ -L "$settings" ]; then return; fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf 'Would move ANTHROPIC_AUTH_TOKEN from %s into the Keychain, if set.\n' "$settings"
+        return
+    fi
+    # The token goes to security on stdin, never on a command line.
+    python3 - "$settings" "$SECURITY" "$CLAUDE_KEYCHAIN_SERVICE" <<'PY'
+import getpass, json, subprocess, sys
+settings, security, service = sys.argv[1:]
+try:
+    token = (json.load(open(settings)).get("env") or {}).get("ANTHROPIC_AUTH_TOKEN")
+except (OSError, ValueError):
+    token = None
+if not token:
+    sys.exit(0)
+if any(c in token for c in '"\\\n'):
+    sys.exit("ANTHROPIC_AUTH_TOKEN has unexpected characters; add it to the Keychain by hand.")
+command = ('add-generic-password -U -a "%s" -s %s -l "Claude Code OpenRouter key" '
+           '-T /usr/bin/security -w "%s"\n' % (getpass.getuser(), service, token))
+subprocess.run([security, "-i"], input=command, text=True, check=True, capture_output=True)
+print("Moved ANTHROPIC_AUTH_TOKEN from %s into the Keychain (%s)." % (settings, service))
+PY
+}
+migrate_claude_token
 link "$ROOT/.claude/statusline.sh" "$HOME/.claude/statusline.sh"
-seed_settings "$ROOT/.claude/settings.base.json" "$HOME/.claude/settings.json"
+link "$ROOT/.claude/api-key.sh" "$HOME/.claude/api-key.sh"
+link "$ROOT/.claude/settings.json" "$HOME/.claude/settings.json"
+if [ "$DRY_RUN" -eq 0 ] && ! "$SECURITY" find-generic-password -s "$CLAUDE_KEYCHAIN_SERVICE" >/dev/null 2>&1; then
+    printf 'Claude Code has no OpenRouter key yet. Add it (prompts for the value):\n'
+    printf '  security add-generic-password -U -a "$USER" -s %s -w\n' "$CLAUDE_KEYCHAIN_SERVICE"
+fi
 # Link each skill individually so locally installed skills (e.g. rex) survive.
 for skill in conventional-commit unslop; do
     link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"

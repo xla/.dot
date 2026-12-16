@@ -130,11 +130,23 @@ checkout to customize them; changing a linked file changes the repo.
 Pi's `~/.pi/agent/settings.json` is the exception: Pi rewrites it (default
 model, changelog version), so it is a local file. Setup only merges the keys from
 `.pi/agent/settings.base.json` (the theme) into it and keeps everything else.
-Claude Code's `~/.claude/settings.json` works the same way: it holds local
-credentials (`env`), permissions and the model, so it is never tracked. Setup
-merges `.claude/settings.base.json` (status line, theme, editor mode) into it and
-links `~/.claude/statusline.sh`, a one-line status line showing model, folder,
-git branch, a context bar, session cost and duration.
+
+Claude Code's `~/.claude/settings.json` is linked to `.claude/settings.json`
+(permissions, model, plugins, hooks, OpenRouter routing). Claude writes through
+the link, so changes it saves, such as `/model` or a plugin install, show up in
+`git status`; review them before committing. The file holds no credential:
+`apiKeyHelper` runs `~/.claude/api-key.sh`, which reads the OpenRouter key from
+the Keychain item `claude-code-openrouter`. Setup moves an
+`ANTHROPIC_AUTH_TOKEN` from an existing local `settings.json` into that item
+before linking, and otherwise prints how to add it:
+
+```sh
+security add-generic-password -U -a "$USER" -s claude-code-openrouter -w
+```
+
+Don't put credentials back into `env`: whatever Claude saves lands in this
+repository. Setup also links `~/.claude/statusline.sh`, a one-line status line
+showing model, folder, git branch, a context bar, session cost and duration.
 
 Existing files, directories and broken symlinks at those destinations are moved
 to `~/.dotfiles-backups/<timestamp>-<pid>/`, preserving their relative paths.

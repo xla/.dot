@@ -30,7 +30,7 @@ class SetupTests(unittest.TestCase):
             "setup-macos.sh", "Brewfile", "Brewfile.apps",
             ".config/alacritty/alacritty.toml", "scripts/bootstrap-nvim.lua",
             ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
-            ".claude/settings.base.json", ".claude/statusline.sh",
+            ".claude/settings.json", ".claude/statusline.sh", ".claude/api-key.sh",
         }
         for relative in filter(None, sources):
             source = ROOT / relative
@@ -50,8 +50,17 @@ class SetupTests(unittest.TestCase):
             path = self.bin / name
             path.write_text("#!/bin/sh\n" + body + "\n")
             path.chmod(0o755)
+        # Never touch the real Keychain: a stub security records its stdin
+        # and knows only the items it was given.
+        self.keychain = self.base / "keychain.log"
+        security = self.base / "security"
+        security.write_text('#!/bin/sh\n'
+                            'case "$1" in -i) cat >> "$KEYCHAIN_LOG" ;; '
+                            'find-generic-password) test -s "$KEYCHAIN_LOG" ;; esac\n')
+        security.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home),
-                        PATH=str(self.bin) + os.pathsep + os.environ["PATH"])
+                        PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
+                        DOTFILES_SECURITY=str(security), KEYCHAIN_LOG=str(self.keychain))
 
     def run_setup(self, *args, success=True):
         result = subprocess.run(
@@ -164,22 +173,45 @@ class SetupTests(unittest.TestCase):
                          {"theme": "exposed/shady", "defaultModel": "mine"})
         self.assertEqual(json.loads(legacy.read_text()), {"defaultModel": "mine"})
 
-    def test_claude_settings_are_local_and_keep_credentials(self):
+    def test_claude_settings_are_linked_and_token_moves_to_keychain(self):
         settings = self.home / ".claude/settings.json"
         settings.parent.mkdir(parents=True)
-        settings.write_text(json.dumps({"env": {"TOKEN": "secret"}, "model": "mine"}))
-        self.run_setup("--links-only")
-        merged = json.loads(settings.read_text())
-        self.assertFalse(settings.is_symlink())
-        self.assertEqual(merged["env"], {"TOKEN": "secret"})
-        self.assertEqual(merged["model"], "mine")
-        self.assertEqual(merged["statusLine"]["command"], "~/.claude/statusline.sh")
-        self.assertEqual((self.home / ".claude/statusline.sh").resolve(),
-                         self.repo / ".claude/statusline.sh")
+        local = json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": "sk-or-test"}, "model": "mine"})
+        settings.write_text(local)
+        result = self.run_setup("--links-only")
+        self.assertNotIn("sk-or-test", result.stdout + result.stderr)
+        for name in ("settings.json", "api-key.sh", "statusline.sh"):
+            self.assertEqual((self.home / ".claude" / name).resolve(),
+                             self.repo / ".claude" / name)
+        # The token went to security on stdin, and the old file is backed up.
+        command = self.keychain.read_text()
+        self.assertIn("-s claude-code-openrouter", command)
+        self.assertIn('-w "sk-or-test"', command)
+        backups = list((self.home / ".dotfiles-backups").glob("*/.claude/settings.json"))
+        self.assertEqual([b.read_text() for b in backups], [local])
+        # Linked now: a rerun migrates nothing and leaves the link alone.
+        self.keychain.unlink()
+        result = self.run_setup("--links-only")
+        self.assertFalse(self.keychain.exists())
+        self.assertIn("Already linked: " + str(settings), result.stdout)
+        self.assertIn("security add-generic-password", result.stdout)
 
-    def test_claude_base_settings_hold_no_credentials(self):
-        base = json.loads((ROOT / ".claude/settings.base.json").read_text())
-        self.assertFalse({"env", "permissions", "apiKeyHelper"} & base.keys())
+    def test_claude_settings_without_token_need_no_keychain_write(self):
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"model": "mine"}))
+        self.run_setup("--links-only")
+        self.assertFalse(self.keychain.exists())
+        self.assertTrue(settings.is_symlink())
+
+    def test_claude_tracked_settings_hold_no_credentials(self):
+        text = (ROOT / ".claude/settings.json").read_text()
+        settings = json.loads(text)
+        self.assertNotIn("sk-", text)
+        self.assertEqual(settings["apiKeyHelper"], "~/.claude/api-key.sh")
+        secret = re.compile(r"TOKEN|KEY|SECRET|PASSWORD")
+        self.assertEqual({k: v for k, v in settings.get("env", {}).items()
+                          if secret.search(k) and v}, {})
 
     @unittest.skipUnless(shutil.which("jq"), "jq not installed")
     def test_claude_statusline_renders_one_line(self):
