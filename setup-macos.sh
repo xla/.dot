@@ -16,7 +16,7 @@ usage() {
         '' \
         '  --dry-run     Print actions without changing anything (works on any OS).' \
         '  --links-only  Only link configs; do not install tools or change the shell.' \
-        '  --no-apps     Skip Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave, Firefox, Alfred, Claude, Claude Code and Rectangle.' \
+        '  --no-apps     Skip Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave, Firefox, Alfred, Claude, Claude Code, Rectangle and LinearMouse.' \
         '                To skip only some on this machine, list their casks in ~/.config/dotfiles/skip-apps.' \
         '  --no-shell    Do not register fish or change your login shell.' \
         '' \

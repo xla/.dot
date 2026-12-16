@@ -298,6 +298,7 @@ class SetupTests(unittest.TestCase):
             'cask "ghostty"', 'cask "dropbox"', 'cask "betterdisplay"',
             'cask "chatgpt"', 'cask "zen"', 'cask "brave-browser"', 'cask "firefox"',
             'cask "alfred"', 'cask "claude"', 'cask "claude-code"', 'cask "rectangle"',
+            'cask "linearmouse"',
         ])
 
     def test_no_homebrew_llvm_toolchain(self):

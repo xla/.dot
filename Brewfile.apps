@@ -10,3 +10,5 @@ cask "alfred"
 cask "claude"
 cask "claude-code"
 cask "rectangle"
+# Scroll direction per device: reverse the mouse, keep the trackpad natural.
+cask "linearmouse"

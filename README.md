@@ -102,7 +102,7 @@ and dependencies still belong in each project's `package.json`. In particular,
 Prettier only formats projects with a config (`prettier.requireConfig`).
 
 `Brewfile.apps` is installed by default (skip with `--no-apps`) and contains only **Ghostty, Dropbox, BetterDisplay,
-ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code and Rectangle**. Existing app configurations
+ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code, Rectangle and LinearMouse**. Existing app configurations
 are still linked even with `--no-apps`. To leave out only some apps on one machine, list their casks,
 one per line, in `~/.config/dotfiles/skip-apps` (not tracked); setup passes them
 to `brew bundle` as `HOMEBREW_BUNDLE_CASK_SKIP`, so reruns don't reinstall them:
