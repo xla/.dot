@@ -298,6 +298,11 @@ class SetupTests(unittest.TestCase):
             'cask "alfred"', 'cask "claude"', 'cask "claude-code"', 'cask "rectangle"',
         ])
 
+    def test_btop_and_fd_are_in_default_installation(self):
+        entries = (self.repo / "Brewfile").read_text().splitlines()
+        self.assertIn('brew "btop"', entries)
+        self.assertIn('brew "fd"', entries)
+
     def test_karabiner_is_no_longer_managed(self):
         self.assertFalse((self.repo / ".config/karabiner").exists())
         result = self.run_setup("--dry-run", "--links-only")

@@ -8,6 +8,8 @@ brew "fzy" # cloudhead/neovim-fuzzy uses fzy, not fzf
 brew "fzf"
 brew "less" # fish's LESS=--use-color needs GNU less
 brew "htop"
+brew "btop"
+brew "fd"
 brew "llvm"
 brew "tree"
 brew "tree-sitter-cli" # nvim-treesitter parser builds; the "tree-sitter" formula is only the library
