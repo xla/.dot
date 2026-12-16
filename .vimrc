@@ -155,6 +155,17 @@ syntax enable
 " leader key
 let mapleader=","
 
+" :colorscheme loads only the first colors/shady.vim on 'runtimepath', never
+" after/colors/shady.vim. Source it whenever Shady ends up active: also when
+" `colorscheme exposed` hands a dark background over to Shady, so match on
+" g:colors_name rather than on the requested name. Defined before the
+" colorscheme call below so it applies at startup too.
+augroup xla_colorscheme
+  autocmd!
+  autocmd ColorScheme * if get(g:, 'colors_name', '') ==# 'shady'
+        \ | runtime after/colors/shady.vim | endif
+augroup END
+
 " Native TUI background detection selects Exposed (light) / Shady (dark).
 " Both local entrypoints honor background, so OSC 11 / Mode 2031 changes reload
 " the correct counterpart rather than forcing the previous appearance back.

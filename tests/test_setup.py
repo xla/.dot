@@ -352,6 +352,105 @@ if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @unittest.skipUnless(shutil.which("nvim"), "Neovim not installed")
+    def test_shady_rust_treesitter_links_load_through_linked_config(self):
+        self.run_setup("--links-only")
+        after = self.repo / ".vim/after/colors/shady.vim"
+        for linked in (self.home / ".vim", self.home / ".config/nvim"):
+            self.assertTrue((linked / "after/colors/shady.vim").samefile(after))
+        # Stand-in for the minpac-installed Shady (pack/ is never copied):
+        # only the groups the Rust links point at.
+        shady = self.repo / ".vim/pack/minpac/start/shady.vim/colors/shady.vim"
+        shady.parent.mkdir(parents=True)
+        shady.write_text("hi clear\nset background=dark\nlet g:colors_name = 'shady'\n"
+                         "hi Normal ctermfg=251\nhi Bright ctermfg=253\nhi Special ctermfg=109\n"
+                         "hi link Alternative Special\nhi Function ctermfg=248\nhi Type ctermfg=109\n")
+        smoke = self.base / "shady.lua"
+        smoke.write_text("""
+local want = { ['@module.rust'] = 'Normal', ['@type.rust'] = 'Normal',
+  ['@variable.builtin.rust'] = 'Bright', ['@keyword.modifier.rust'] = 'Alternative',
+  ['@attribute.rust'] = 'Function', ['@attribute.builtin.rust'] = 'Function' }
+-- @shady.* captures are nocombine copies of their target group.
+local solo = { ['@shady.call.rust'] = 248, ['@shady.std_type.rust'] = 109,
+  ['@shady.self.rust'] = 253, ['@shady.plain.rust'] = 251 }
+local function links(expect, label)
+  for group, target in pairs(want) do
+    local got = vim.api.nvim_get_hl(0, { name = group, link = true }).link
+    assert(got == (expect and target or nil), label .. ': ' .. group .. ' -> ' .. tostring(got))
+  end
+  for group, fg in pairs(solo) do
+    local h = vim.api.nvim_get_hl(0, { name = group, link = false })
+    local ok = expect and (h.ctermfg == fg and (h.cterm or {}).nocombine == true)
+      or (not expect and next(h) == nil)
+    assert(ok, label .. ': ' .. group .. ' ' .. vim.inspect(h))
+  end
+end
+local ok, err = pcall(function()
+  vim.o.background = 'dark'
+  vim.cmd('colorscheme shady');   links(true, 'colorscheme shady')
+  vim.o.background = 'light'
+  vim.cmd('colorscheme exposed'); links(false, 'light exposed')
+  vim.o.background = 'dark'
+  vim.cmd('colorscheme exposed')
+  assert(vim.g.colors_name == 'shady', 'exposed hands dark over to shady')
+  links(true, 'exposed to dark')
+end)
+if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
+""")
+        env = dict(self.env, XDG_CONFIG_HOME=str(self.home / ".config"),
+                   XDG_DATA_HOME=str(self.home / ".local/share"),
+                   XDG_STATE_HOME=str(self.home / ".local/state"),
+                   XDG_CACHE_HOME=str(self.home / ".cache"),
+                   DOTFILES_TEST_SCRIPT=str(smoke))
+        for key in ("NVIM_APPNAME", "VIMINIT", "EXINIT"):
+            env.pop(key, None)
+        result = subprocess.run(
+            [shutil.which("nvim"), "--headless", "-i", "NONE",
+             "--cmd", "let g:coc_start_at_startup = 0",
+             "-c", "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)"],
+            env=env, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("nvim"), "Neovim not installed")
+    def test_shady_rust_query_extension_is_linked_and_parses(self):
+        self.run_setup("--links-only")
+        query = self.repo / ".vim/after/queries/rust/highlights.scm"
+        for linked in (self.home / ".vim", self.home / ".config/nvim"):
+            self.assertTrue((linked / "after/queries/rust/highlights.scm").samefile(query))
+        # The parser and base query come from nvim-treesitter's install
+        # directory, which only exists after a full setup.
+        site = Path.home() / ".local/share/nvim/site"
+        if not (site / "parser/rust.so").is_file():
+            self.skipTest("nvim-treesitter Rust parser not installed")
+        smoke = self.base / "query.lua"
+        smoke.write_text("""
+local ok, err = pcall(function()
+  vim.opt.runtimepath:append(vim.env.DOTFILES_TS_SITE)
+  local files = vim.treesitter.query.get_files('rust', 'highlights')
+  assert(files[#files] == vim.fn.expand('~/.config/nvim/after/queries/rust/highlights.scm'),
+    vim.inspect(files))
+  local q = vim.treesitter.query.get('rust', 'highlights')
+  local shady = vim.tbl_filter(function(c) return c:match('^shady%.') end, q.captures)
+  assert(#shady >= 10, vim.inspect(shady))
+end)
+if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
+""")
+        env = dict(self.env, XDG_CONFIG_HOME=str(self.home / ".config"),
+                   XDG_DATA_HOME=str(self.home / ".local/share"),
+                   XDG_STATE_HOME=str(self.home / ".local/state"),
+                   XDG_CACHE_HOME=str(self.home / ".cache"),
+                   DOTFILES_TEST_SCRIPT=str(smoke), DOTFILES_TS_SITE=str(site))
+        for key in ("NVIM_APPNAME", "VIMINIT", "EXINIT"):
+            env.pop(key, None)
+        result = subprocess.run(
+            [shutil.which("nvim"), "--headless", "-i", "NONE",
+             "--cmd", "let g:coc_start_at_startup = 0",
+             "-c", "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)"],
+            env=env, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     @unittest.skipUnless(shutil.which("gopls"), "gopls not installed")
     def test_gopls_settings_match_installed_server_schema(self):
         # gopls emits raw control characters (tabs) inside doc strings.
