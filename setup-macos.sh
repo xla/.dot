@@ -158,7 +158,7 @@ if [ "$LINKS_ONLY" -eq 0 ]; then
 fi
 
 log 'Linking macOS configs (leaving untracked files and Linux configs alone)'
-for file in .bash_profile .gitconfig .dircolors .vimrc; do
+for file in .gitconfig .vimrc; do
     link "$ROOT/$file" "$HOME/$file"
 done
 link "$ROOT/.vim" "$HOME/.vim"
@@ -251,7 +251,6 @@ fi
 for skill in conventional-commit unslop; do
     link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"
 done
-link "$ROOT/.cargo/config.toml" "$HOME/.cargo/config.toml"
 
 if [ "$LINKS_ONLY" -eq 1 ]; then
     log "Configs linked. Backups (if needed): $BACKUP_ROOT"
@@ -376,4 +375,3 @@ fi
 log 'Setup complete. Open a new terminal, then run nvim.'
 printf 'Backups (if needed): %s\n' "$BACKUP_ROOT"
 printf 'PragmataPro is a commercial font; install your licensed copy separately.\n'
-printf 'System preferences in .macos were NOT applied.\n'

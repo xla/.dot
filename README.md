@@ -117,14 +117,13 @@ copy separately, or change the configured font. It is not downloaded by setup.
 
 Setup links only the relevant, checked-in macOS configs:
 
-- `~/.bash_profile`, `~/.gitconfig`, `~/.dircolors`, `~/.vimrc`, and `~/.vim`.
+- `~/.gitconfig`, `~/.vimrc`, and `~/.vim`.
 - `~/.config/nvim` directly to the checkout's `.vim` directory. The shared
   `init.vim` points to `.vimrc`; Vim and Neovim share settings and plugin files.
 - `~/.config/git/ignore` (global ignore rules) and `~/.config/gh/config.yml`
   (GitHub CLI preferences, including `gh co` for `gh pr checkout`).
 - The tracked fish config, prompt/title functions and rustup startup file.
 - Ghostty (config and both Exposed/Shady themes) and htop.
-- `~/.cargo/config.toml` (its Linux-only target section has no effect on macOS).
 
 The repository is authoritative for these managed configs, including both Pi
 user themes and `~/.config/herdr/config.toml`.
@@ -179,9 +178,8 @@ ssh-add --apple-use-keychain ~/.ssh/<your-key>
 ```
 
 Unless `--no-shell` is used, setup registers Homebrew fish in `/etc/shells` and
-sets it as your login shell. Open a new terminal after installation. The existing
-`.macos` preferences script is **not executed** (it includes broad system and
-security-related changes). Linux/X11/systemd/browser-profile files are not linked.
+sets it as your login shell. Open a new terminal after installation.
+Linux/X11/systemd/browser-profile files are not linked.
 
 ## Pi and Herdr
 

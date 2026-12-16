@@ -84,8 +84,9 @@ class SetupTests(unittest.TestCase):
         self.assertEqual((self.home / ".vimrc").resolve(), self.repo / ".vimrc")
         self.assertEqual((self.home / ".config" / "nvim").resolve(), self.repo / ".vim")
         self.assertTrue((self.home / ".config" / "nvim" / "init.vim").is_file())
-        # Configs for apps not used on macOS are not linked.
-        for gone in (".config/kitty", ".config/alacritty", "Library/Application Support/Code"):
+        # Configs for apps or tools not used on macOS are not linked.
+        for gone in (".dircolors", ".bash_profile", ".cargo/config.toml", ".config/kitty",
+                     ".config/alacritty", "Library/Application Support/Code"):
             self.assertFalse((self.home / gone).exists(), gone)
         self.assertEqual((self.home / ".config/fish/fish_variables").read_text(), "local state")
         self.assertFalse((self.home / ".config/spectrwm").exists())
