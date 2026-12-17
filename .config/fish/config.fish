@@ -15,6 +15,11 @@ set -gx GOPATH $HOME/.local/share/go
 # Global (not universal) paths avoid accumulating duplicate entries on restarts.
 fish_add_path --global --move $XDG_BIN_HOME $CARGOBIN $HOME/.node_modules/bin
 
+# Docker Desktop's per-user CLI installation, when present.
+if test -d $HOME/.docker/bin
+    fish_add_path --global --append $HOME/.docker/bin
+end
+
 # GUI terminals don't necessarily inherit Homebrew's PATH. Support both Apple
 # Silicon and Intel installations, including Homebrew's share/man directories.
 if test (uname) = Darwin
