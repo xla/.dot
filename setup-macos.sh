@@ -6,17 +6,18 @@ trap 'printf "\nSetup failed at line %s. Fix the error above and rerun.\n" "$LIN
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DRY_RUN=0
 LINKS_ONLY=0
-APPS=0
+APPS=1
 CHANGE_SHELL=1
 BACKUP_ROOT="$HOME/.dotfiles-backups/$(date +%Y%m%d-%H%M%S)-$$"
 
 usage() {
     printf '%s\n' \
-        'Usage: ./setup-macos.sh [--dry-run] [--links-only] [--apps] [--no-shell]' \
+        'Usage: ./setup-macos.sh [--dry-run] [--links-only] [--no-apps] [--no-shell]' \
         '' \
         '  --dry-run     Print actions without changing anything (works on any OS).' \
         '  --links-only  Only link configs; do not install tools or change the shell.' \
-        '  --apps        Install Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave and Firefox.' \
+        '  --no-apps     Skip Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave, Firefox, Alfred, Claude, Claude Code, Rectangle and LinearMouse.' \
+        '                To skip only some on this machine, list their casks in ~/.config/dotfiles/skip-apps.' \
         '  --no-shell    Do not register fish or change your login shell.' \
         '' \
         'Existing configs are backed up under ~/.dotfiles-backups before linking.'
@@ -26,7 +27,7 @@ for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=1 ;;
         --links-only) LINKS_ONLY=1 ;;
-        --apps) APPS=1 ;;
+        --no-apps) APPS=0 ;;
         --no-shell) CHANGE_SHELL=0 ;;
         --help|-h) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -132,9 +133,20 @@ if [ "$LINKS_ONLY" -eq 0 ]; then
     else
         BREW_PREFIX="${BREW%/bin/brew}"
     fi
-    export PATH="$BREW_PREFIX/opt/llvm/bin:$BREW_PREFIX/opt/less/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.node_modules/bin:$PATH"
+    export PATH="$BREW_PREFIX/opt/less/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.node_modules/bin:$PATH"
     run "$BREW" bundle --file="$ROOT/Brewfile"
-    if [ "$APPS" -eq 1 ]; then run "$BREW" bundle --file="$ROOT/Brewfile.apps"; fi
+    if [ "$APPS" -eq 1 ]; then
+        # Apps this machine opts out of: one cask per line in an untracked file,
+        # e.g. "dropbox". brew bundle leaves those casks alone.
+        APPS_SKIP_FILE="$XDG_CONFIG_HOME/dotfiles/skip-apps"
+        skip_apps="${HOMEBREW_BUNDLE_CASK_SKIP:-}"
+        if [ -f "$APPS_SKIP_FILE" ]; then
+            skip_apps="$skip_apps $(sed -e 's/#.*//' "$APPS_SKIP_FILE" | tr -s ' \t\n' ' ')"
+        fi
+        skip_apps="$(printf '%s' "$skip_apps" | tr -s ' ' | sed -e 's/^ //' -e 's/ $//')"
+        if [ -n "$skip_apps" ]; then printf 'Skipping apps on this machine: %s\n' "$skip_apps"; fi
+        run env HOMEBREW_BUNDLE_CASK_SKIP="$skip_apps" "$BREW" bundle --file="$ROOT/Brewfile.apps"
+    fi
     # Homebrew's unversioned Python commands live in the formula's libexec/bin,
     # not necessarily in the top-level bin (which may expose only python3.x).
     if [ "$DRY_RUN" -eq 0 ]; then
@@ -146,7 +158,7 @@ if [ "$LINKS_ONLY" -eq 0 ]; then
 fi
 
 log 'Linking macOS configs (leaving untracked files and Linux configs alone)'
-for file in .bash_profile .gitconfig .dircolors .vimrc; do
+for file in .gitconfig .vimrc; do
     link "$ROOT/$file" "$HOME/$file"
 done
 link "$ROOT/.vim" "$HOME/.vim"
@@ -156,20 +168,89 @@ for file in \
     git/ignore gh/config.yml \
     fish/config.fish fish/conf.d/rustup.fish \
     fish/functions/fish_prompt.fish fish/functions/fish_title.fish \
-    kitty/kitty.conf ghostty/config.ghostty \
+    ghostty/config.ghostty \
     ghostty/themes/exposed ghostty/themes/shady \
     herdr/config.toml \
-    alacritty/alacritty.yml alacritty/alacritty.toml \
-    htop/htoprc karabiner/karabiner.json \
-    karabiner/assets/complex_modifications/1542039256.json; do
+    htop/htoprc; do
     link "$ROOT/.config/$file" "$HOME/.config/$file"
 done
-for file in settings.json themes/exposed.json themes/shady.json; do
+for file in themes/exposed.json themes/shady.json; do
     link "$ROOT/.pi/agent/$file" "$HOME/.pi/agent/$file"
 done
-link "$ROOT/.cargo/config.toml" "$HOME/.cargo/config.toml"
-# VS Code uses Application Support rather than ~/.config/Code on macOS.
-link "$ROOT/.config/Code/User/settings.json" "$HOME/Library/Application Support/Code/User/settings.json"
+# Pi rewrites its settings.json (model, changelog version), so it is a local
+# copy seeded with only the repo's base settings; other keys are preserved.
+seed_settings() {
+    local base="$1" target="$2"
+    if [ ! -e "$base" ]; then
+        printf 'Missing source: %s\n' "$base" >&2
+        exit 1
+    fi
+    run mkdir -p "$(dirname "$target")"
+    if [ -L "$target" ] && [ ! -e "$target" ]; then
+        run rm "$target"
+    elif [ -L "$target" ]; then
+        # Replace a legacy symlink with a regular copy of its current contents.
+        run cp "$target" "$target.tmp"
+        run mv -f "$target.tmp" "$target"
+    fi
+    run python3 - "$base" "$target" <<'PY'
+import json, os, sys
+base, target = sys.argv[1:]
+settings = {}
+if os.path.exists(target):
+    with open(target) as f:
+        settings = json.load(f)
+settings.update(json.load(open(base)))
+with open(target, "w") as f:
+    json.dump(settings, f, indent=2)
+    f.write("\n")
+PY
+}
+seed_settings "$ROOT/.pi/agent/settings.base.json" "$HOME/.pi/agent/settings.json"
+# Claude Code's settings.json is linked: Claude writes through the link, so
+# changes it saves (model, plugins, permissions) show up in this repository.
+# It holds no credential: api-key.sh (apiKeyHelper) reads the OpenRouter key
+# from the Keychain. Move a token out of a local settings.json first, since
+# linking replaces that file (the file itself is kept in the backups).
+SECURITY="${DOTFILES_SECURITY:-/usr/bin/security}"
+CLAUDE_KEYCHAIN_SERVICE=claude-code-openrouter
+migrate_claude_token() {
+    local settings="$HOME/.claude/settings.json"
+    if [ ! -f "$settings" ] || [ -L "$settings" ]; then return; fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf 'Would move ANTHROPIC_AUTH_TOKEN from %s into the Keychain, if set.\n' "$settings"
+        return
+    fi
+    # The token goes to security on stdin, never on a command line.
+    python3 - "$settings" "$SECURITY" "$CLAUDE_KEYCHAIN_SERVICE" <<'PY'
+import getpass, json, subprocess, sys
+settings, security, service = sys.argv[1:]
+try:
+    token = (json.load(open(settings)).get("env") or {}).get("ANTHROPIC_AUTH_TOKEN")
+except (OSError, ValueError):
+    token = None
+if not token:
+    sys.exit(0)
+if any(c in token for c in '"\\\n'):
+    sys.exit("ANTHROPIC_AUTH_TOKEN has unexpected characters; add it to the Keychain by hand.")
+command = ('add-generic-password -U -a "%s" -s %s -l "Claude Code OpenRouter key" '
+           '-T /usr/bin/security -w "%s"\n' % (getpass.getuser(), service, token))
+subprocess.run([security, "-i"], input=command, text=True, check=True, capture_output=True)
+print("Moved ANTHROPIC_AUTH_TOKEN from %s into the Keychain (%s)." % (settings, service))
+PY
+}
+migrate_claude_token
+link "$ROOT/.claude/statusline.sh" "$HOME/.claude/statusline.sh"
+link "$ROOT/.claude/api-key.sh" "$HOME/.claude/api-key.sh"
+link "$ROOT/.claude/settings.json" "$HOME/.claude/settings.json"
+if [ "$DRY_RUN" -eq 0 ] && ! "$SECURITY" find-generic-password -s "$CLAUDE_KEYCHAIN_SERVICE" >/dev/null 2>&1; then
+    printf 'Claude Code has no OpenRouter key yet. Add it (prompts for the value):\n'
+    printf '  security add-generic-password -U -a "$USER" -s %s -w\n' "$CLAUDE_KEYCHAIN_SERVICE"
+fi
+# Link each skill individually so locally installed skills (e.g. rex) survive.
+for skill in conventional-commit unslop; do
+    link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"
+done
 
 if [ "$LINKS_ONLY" -eq 1 ]; then
     log "Configs linked. Backups (if needed): $BACKUP_ROOT"
@@ -182,8 +263,17 @@ run env PI_CODING_AGENT_DIR="$HOME/.pi/agent" "$BREW_PREFIX/bin/herdr" integrati
 
 log 'Neovim Python provider'
 run mkdir -p "$HOME/.local/bin" "$HOME/.vim/tmp/swap" "$HOME/.vim/tmp/undo"
-run "$PYTHON_BIN/python3" -m venv "$HOME/.venvs/neovim"
+run "$PYTHON_BIN/python" -m venv "$HOME/.venvs/neovim"
 run "$HOME/.venvs/neovim/bin/python" -m pip install --upgrade pip pynvim
+
+log 'Neovim Ruby, Perl and Node.js providers'
+# Paths must match g:ruby_host_prog / $PERL5LIB / g:node_host_prog in .vim/init.vim.
+run mkdir -p "$HOME/.local/share/gem/ruby" "$HOME/perl5"
+run env GEM_HOME="$HOME/.local/share/gem/ruby" "$BREW_PREFIX/opt/ruby/bin/gem" install --no-document neovim
+run env PERL_MM_OPT="INSTALL_BASE=$HOME/perl5" PERL_MB_OPT="--install_base $HOME/perl5" \
+    "$BREW_PREFIX/bin/cpanm" --notest --local-lib "$HOME/perl5" Neovim::Ext
+# npm_config_prefix (exported above) puts it in ~/.node_modules.
+run "$BREW_PREFIX/bin/npm" install --global --no-fund --no-audit neovim
 
 log 'Rust stable toolchain'
 if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
@@ -243,6 +333,14 @@ log 'Checking fish and toolchain startup'
 run "$BREW_PREFIX/bin/fish" --no-execute "$ROOT/.config/fish/config.fish"
 run "$BREW_PREFIX/bin/fish" -c 'for tool in pi herdr gh nvim node npm python3 rg fzy fzf tree-sitter terraform-ls lua-language-server gopls goimports gofumpt staticcheck govulncheck dlv gotests gomodifytags impl gotestsum golangci-lint cargo rustc rust-analyzer rustfmt bacon taplo; command -q $tool; or exit 1; end'
 run "$HOME/.venvs/neovim/bin/python" -c 'import pynvim'
+run env GEM_HOME="$HOME/.local/share/gem/ruby" "$HOME/.local/share/gem/ruby/bin/neovim-ruby-host" --version
+run env PERL5LIB="$HOME/perl5/lib/perl5" "$BREW_PREFIX/opt/perl/bin/perl" -MNeovim::Ext -e 1
+# Start the Node.js host the way Neovim does (node <g:node_host_prog>), from a
+# minimal environment without fish's npm_config_prefix.
+run env -i HOME="$HOME" TERM=dumb PATH="$BREW_PREFIX/bin:/usr/bin:/bin" "$BREW_PREFIX/bin/nvim" --headless \
+    --cmd 'let g:coc_start_at_startup = 0' \
+    -c 'lua local ok, err = pcall(function() local p, e = unpack(vim.fn["provider#node#Detect"]()); assert(e == "" and vim.fn.executable(p) == 1, "Node.js host: " .. (e ~= "" and e or p)); assert(vim.fn["provider#node#Require"]({ name = "node", orig_name = "node" }) > 0, "Node.js host did not start") end); if not ok then io.stderr:write(tostring(err) .. "\n"); vim.cmd("cquit 1") end' \
+    -c 'qall!'
 run "$HOME/.cargo/bin/rust-analyzer" --version
 run "$HOME/.local/bin/gopls" version
 run "$BREW_PREFIX/bin/pi" --version
@@ -267,7 +365,13 @@ if [ "$CHANGE_SHELL" -eq 1 ]; then
     fi
 fi
 
+if [ "$LINKS_ONLY" -eq 0 ]; then
+    log 'Configuring fast keyboard repeat (re-login required to take full effect)'
+    run defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
+    run defaults write NSGlobalDomain KeyRepeat -int 1
+    run defaults write NSGlobalDomain InitialKeyRepeat -int 10
+fi
+
 log 'Setup complete. Open a new terminal, then run nvim.'
 printf 'Backups (if needed): %s\n' "$BACKUP_ROOT"
 printf 'PragmataPro is a commercial font; install your licensed copy separately.\n'
-printf 'System preferences in .macos were NOT applied.\n'

@@ -1,4 +1,4 @@
-# Optional GUI applications; enable with ./setup-macos.sh --apps.
+# GUI applications; installed by default, skip with ./setup-macos.sh --no-apps.
 cask "ghostty"
 cask "dropbox"
 cask "betterdisplay"
@@ -6,3 +6,9 @@ cask "chatgpt"
 cask "zen"
 cask "brave-browser"
 cask "firefox"
+cask "alfred"
+cask "claude"
+cask "claude-code"
+cask "rectangle"
+# Scroll direction per device: reverse the mouse, keep the trackpad natural.
+cask "linearmouse"

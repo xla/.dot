@@ -1,6 +1,0 @@
-{
-  "theme": "exposed/shady",
-  "defaultProvider": "openai",
-  "defaultModel": "gpt-6-sol",
-  "defaultThinkingLevel": "medium"
-}

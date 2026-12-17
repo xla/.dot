@@ -137,6 +137,14 @@ if has('macunix')
   let s:brew_prefix = isdirectory('/opt/homebrew') ? '/opt/homebrew' : '/usr/local'
   let $PATH = expand('~/.local/bin') . ':' . expand('~/.cargo/bin') . ':' . s:brew_prefix . '/bin:' . $PATH
   let g:python3_host_prog = expand('$HOME/.venvs/neovim/bin/python')
+  " Ruby, Perl and Node.js providers are installed by setup-macos.sh. Point at
+  " the Node.js host directly: "npm root -g" only finds ~/.node_modules when
+  " npm_config_prefix is set, which it isn't outside fish.
+  let $GEM_HOME = expand('~/.local/share/gem/ruby')
+  let g:ruby_host_prog = expand('$HOME/.local/share/gem/ruby/bin/neovim-ruby-host')
+  let g:perl_host_prog = s:brew_prefix . '/opt/perl/bin/perl'
+  let $PERL5LIB = expand('~/perl5/lib/perl5')
+  let g:node_host_prog = expand('$HOME/.node_modules/bin/neovim-node-host')
 endif
 
 
@@ -149,6 +157,17 @@ syntax enable
 
 " leader key
 let mapleader=","
+
+" :colorscheme loads only the first colors/shady.vim on 'runtimepath', never
+" after/colors/shady.vim. Source it whenever Shady ends up active: also when
+" `colorscheme exposed` hands a dark background over to Shady, so match on
+" g:colors_name rather than on the requested name. Defined before the
+" colorscheme call below so it applies at startup too.
+augroup xla_colorscheme
+  autocmd!
+  autocmd ColorScheme * if get(g:, 'colors_name', '') ==# 'shady'
+        \ | runtime after/colors/shady.vim | endif
+augroup END
 
 " Native TUI background detection selects Exposed (light) / Shady (dark).
 " Both local entrypoints honor background, so OSC 11 / Mode 2031 changes reload
@@ -253,10 +272,6 @@ function! PackInit() abort
   " language intelligence / completion / diagnostics
   call minpac#add('neoclide/coc.nvim', {'branch': 'release'})
 
-  " light syntax / filetype support where still useful
-  call minpac#add('cespare/vim-toml')
-  call minpac#add('dag/vim-fish')
-
   " theme
   call minpac#add('cloudhead/shady.vim')
 
@@ -285,6 +300,8 @@ vim.g.dotfiles_treesitter_languages = {
   'go', 'gomod', 'gosum', 'gowork', 'rust', 'javascript', 'typescript',
   'tsx', 'lua', 'vim', 'vimdoc', 'query', 'markdown', 'markdown_inline',
   'toml', 'html', 'css', 'svelte',
+  -- Injected into Go's Printf-style strings for format specifiers.
+  'printf',
 }
 local ok, treesitter = pcall(require, 'nvim-treesitter')
 if ok then
@@ -415,11 +432,6 @@ augroup xla_filetypes
   " re-check file changes when focus returns or buffer is entered
   autocmd FocusGained,BufEnter * checktime
 
-  " explicit filetype guards for formats that benefit from it
-  autocmd BufNewFile,BufRead *.tsx,*.jsx setfiletype typescriptreact
-  autocmd BufNewFile,BufRead *.svelte   setfiletype svelte
-  autocmd BufNewFile,BufRead *.toml,Cargo.lock,Gopkg.lock,*/.cargo/config,*/.cargo/credentials,Pipfile setfiletype toml
-
   " Go uses tabs by convention; render them at standard Go width.
   autocmd FileType go setlocal noexpandtab tabstop=8 shiftwidth=8 softtabstop=0 nowrap
   autocmd FileType gomod setlocal noexpandtab tabstop=8 shiftwidth=8 softtabstop=0 nowrap
@@ -502,3 +514,4 @@ endfunction
 function! s:BufferCount() abort
   return len(filter(range(1, bufnr('$')), 'buflisted(v:val)'))
 endfunction
+packadd coc.nvim

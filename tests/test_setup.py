@@ -28,8 +28,9 @@ class SetupTests(unittest.TestCase):
         ).decode().split("\0")
         sources = set(tracked) | {
             "setup-macos.sh", "Brewfile", "Brewfile.apps",
-            ".config/alacritty/alacritty.toml", "scripts/bootstrap-nvim.lua",
-            ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.json",
+            "scripts/bootstrap-nvim.lua",
+            ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
+            ".claude/settings.json", ".claude/statusline.sh", ".claude/api-key.sh",
         }
         for relative in filter(None, sources):
             source = ROOT / relative
@@ -49,8 +50,17 @@ class SetupTests(unittest.TestCase):
             path = self.bin / name
             path.write_text("#!/bin/sh\n" + body + "\n")
             path.chmod(0o755)
+        # Never touch the real Keychain: a stub security records its stdin
+        # and knows only the items it was given.
+        self.keychain = self.base / "keychain.log"
+        security = self.base / "security"
+        security.write_text('#!/bin/sh\n'
+                            'case "$1" in -i) cat >> "$KEYCHAIN_LOG" ;; '
+                            'find-generic-password) test -s "$KEYCHAIN_LOG" ;; esac\n')
+        security.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home),
-                        PATH=str(self.bin) + os.pathsep + os.environ["PATH"])
+                        PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
+                        DOTFILES_SECURITY=str(security), KEYCHAIN_LOG=str(self.keychain))
 
     def run_setup(self, *args, success=True):
         result = subprocess.run(
@@ -74,8 +84,10 @@ class SetupTests(unittest.TestCase):
         self.assertEqual((self.home / ".vimrc").resolve(), self.repo / ".vimrc")
         self.assertEqual((self.home / ".config" / "nvim").resolve(), self.repo / ".vim")
         self.assertTrue((self.home / ".config" / "nvim" / "init.vim").is_file())
-        vscode = self.home / "Library/Application Support/Code/User/settings.json"
-        self.assertEqual(vscode.resolve(), self.repo / ".config/Code/User/settings.json")
+        # Configs for apps or tools not used on macOS are not linked.
+        for gone in (".dircolors", ".bash_profile", ".cargo/config.toml", ".config/kitty",
+                     ".config/alacritty", "Library/Application Support/Code"):
+            self.assertFalse((self.home / gone).exists(), gone)
         self.assertEqual((self.home / ".config/fish/fish_variables").read_text(), "local state")
         self.assertFalse((self.home / ".config/spectrwm").exists())
         backup = list((self.home / ".dotfiles-backups").iterdir())
@@ -137,11 +149,86 @@ class SetupTests(unittest.TestCase):
                          "old light theme")
         self.run_setup("--links-only")
         self.assertEqual(list((self.home / ".dotfiles-backups").iterdir()), backups)
-        self.assertTrue((self.home / ".pi/agent/settings.json").is_symlink())
+        settings = self.home / ".pi/agent/settings.json"
+        self.assertFalse(settings.is_symlink())
+        self.assertEqual(json.loads(settings.read_text()), {"theme": "exposed/shady"})
         self.assertTrue((self.home / ".config/herdr/config.toml").is_symlink())
 
+    def test_pi_settings_are_local_and_keep_model_choices(self):
+        settings = self.home / ".pi/agent/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"theme": "old", "defaultModel": "mine"}))
+        self.run_setup("--links-only")
+        self.assertEqual(json.loads(settings.read_text()),
+                         {"theme": "exposed/shady", "defaultModel": "mine"})
+        self.assertFalse(settings.is_symlink())
+
+    def test_legacy_pi_settings_symlink_becomes_local_copy(self):
+        settings = self.home / ".pi/agent/settings.json"
+        settings.parent.mkdir(parents=True)
+        legacy = self.repo / "legacy.json"
+        legacy.write_text(json.dumps({"defaultModel": "mine"}))
+        settings.symlink_to(legacy)
+        self.run_setup("--links-only")
+        self.assertFalse(settings.is_symlink())
+        self.assertEqual(json.loads(settings.read_text()),
+                         {"theme": "exposed/shady", "defaultModel": "mine"})
+        self.assertEqual(json.loads(legacy.read_text()), {"defaultModel": "mine"})
+
+    def test_claude_settings_are_linked_and_token_moves_to_keychain(self):
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir(parents=True)
+        local = json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": "sk-or-test"}, "model": "mine"})
+        settings.write_text(local)
+        result = self.run_setup("--links-only")
+        self.assertNotIn("sk-or-test", result.stdout + result.stderr)
+        for name in ("settings.json", "api-key.sh", "statusline.sh"):
+            self.assertEqual((self.home / ".claude" / name).resolve(),
+                             self.repo / ".claude" / name)
+        # The token went to security on stdin, and the old file is backed up.
+        command = self.keychain.read_text()
+        self.assertIn("-s claude-code-openrouter", command)
+        self.assertIn('-w "sk-or-test"', command)
+        backups = list((self.home / ".dotfiles-backups").glob("*/.claude/settings.json"))
+        self.assertEqual([b.read_text() for b in backups], [local])
+        # Linked now: a rerun migrates nothing and leaves the link alone.
+        self.keychain.unlink()
+        result = self.run_setup("--links-only")
+        self.assertFalse(self.keychain.exists())
+        self.assertIn("Already linked: " + str(settings), result.stdout)
+        self.assertIn("security add-generic-password", result.stdout)
+
+    def test_claude_settings_without_token_need_no_keychain_write(self):
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"model": "mine"}))
+        self.run_setup("--links-only")
+        self.assertFalse(self.keychain.exists())
+        self.assertTrue(settings.is_symlink())
+
+    def test_claude_tracked_settings_hold_no_credentials(self):
+        text = (ROOT / ".claude/settings.json").read_text()
+        settings = json.loads(text)
+        self.assertNotIn("sk-", text)
+        self.assertEqual(settings["apiKeyHelper"], "~/.claude/api-key.sh")
+        secret = re.compile(r"TOKEN|KEY|SECRET|PASSWORD")
+        self.assertEqual({k: v for k, v in settings.get("env", {}).items()
+                          if secret.search(k) and v}, {})
+
+    @unittest.skipUnless(shutil.which("jq"), "jq not installed")
+    def test_claude_statusline_renders_one_line(self):
+        payload = json.dumps({
+            "model": {"display_name": "Opus"}, "workspace": {"current_dir": "/x/my-app"},
+            "context_window": {"used_percentage": 42.7},
+            "cost": {"total_cost_usd": 0.0213, "total_duration_ms": 62400},
+        })
+        out = subprocess.run([str(ROOT / ".claude/statusline.sh")], input=payload,
+                             capture_output=True, text=True, check=True).stdout
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+        self.assertEqual(plain, "[Opus] my-app " + "█" * 10 + " 42% | $0.02 | 1m 2s")
+
     def test_repo_agent_configs_override_preferences_but_preserve_state(self):
-        managed = (".pi/agent/settings.json", ".pi/agent/themes/exposed.json",
+        managed = (".pi/agent/themes/exposed.json",
                    ".pi/agent/themes/shady.json", ".config/herdr/config.toml")
         state = (".pi/agent/auth.json", ".pi/agent/sessions/local.jsonl",
                  ".config/herdr/session.json", ".config/herdr/herdr-server.log")
@@ -160,8 +247,6 @@ class SetupTests(unittest.TestCase):
             self.assertEqual((self.home / relative).read_text(), "old local contents")
             self.assertFalse((self.home / relative).is_symlink())
             self.assertFalse((self.repo / relative).exists())
-        self.assertEqual(json.loads((self.home / ".pi/agent/settings.json").read_text()),
-                         {"theme": "exposed/shady"})
         self.run_setup("--links-only")
         self.assertEqual(list((self.home / ".dotfiles-backups").iterdir()), backups)
         dry = self.run_setup("--dry-run", "--no-shell")
@@ -186,9 +271,21 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(prefix / "bin/node"))
 
+    def test_homebrew_python_libexec_has_the_command_setup_runs(self):
+        brew = shutil.which("brew")
+        if brew is None:
+            self.skipTest("Homebrew not installed")
+        prefix = subprocess.run([brew, "--prefix", "python"], capture_output=True,
+                                text=True, timeout=30).stdout.strip()
+        if not prefix or not Path(prefix).is_dir():
+            self.skipTest("Homebrew Python not installed")
+        self.assertTrue(os.access(Path(prefix) / "libexec/bin/python", os.X_OK))
+
     def test_python_provider_uses_homebrew_unversioned_commands(self):
         result = self.run_setup("--dry-run", "--no-shell")
-        self.assertIn("/opt/python@3/libexec/bin/python3 -m venv", result.stdout)
+        # libexec/bin holds only the unversioned names (python, pip): no python3.
+        self.assertIn("/opt/python@3/libexec/bin/python -m venv", result.stdout)
+        self.assertNotIn("libexec/bin/python3 -m venv", result.stdout)
         self.assertNotIn("/homebrew/bin/python3 -m venv", result.stdout)
         self.assertIn("$brew_prefix/opt/python@3/libexec/bin",
                       (self.repo / ".config/fish/config.fish").read_text())
@@ -200,13 +297,57 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(entries, [
             'cask "ghostty"', 'cask "dropbox"', 'cask "betterdisplay"',
             'cask "chatgpt"', 'cask "zen"', 'cask "brave-browser"', 'cask "firefox"',
+            'cask "alfred"', 'cask "claude"', 'cask "claude-code"', 'cask "rectangle"',
+            'cask "linearmouse"',
         ])
+
+    def test_no_homebrew_llvm_toolchain(self):
+        for name in ("Brewfile", "setup-macos.sh", ".config/fish/config.fish"):
+            self.assertNotIn("llvm", (self.repo / name).read_text().lower(), name)
+
+    def test_btop_and_fd_are_in_default_installation(self):
+        entries = (self.repo / "Brewfile").read_text().splitlines()
+        self.assertIn('brew "btop"', entries)
+        self.assertIn('brew "fd"', entries)
+
+    def test_karabiner_is_no_longer_managed(self):
+        self.assertFalse((self.repo / ".config/karabiner").exists())
+        result = self.run_setup("--dry-run", "--links-only")
+        self.assertNotIn("karabiner", result.stdout.lower())
+
+    def test_node_provider_is_installed_and_checked_outside_fish(self):
+        result = self.run_setup("--dry-run", "--no-shell")
+        out = result.stdout.replace("\\ ", " ")
+        self.assertIn("/bin/npm install --global --no-fund --no-audit neovim", out)
+        # The startup check runs Neovim without fish's npm_config_prefix.
+        self.assertIn("env -i HOME=", out)
+        self.assertIn('provider#node#Require', out)
+        vimrc = (self.repo / ".vimrc").read_text()
+        self.assertIn("let g:node_host_prog = expand('$HOME/.node_modules/bin/neovim-node-host')", vimrc)
+        setup = (self.repo / "setup-macos.sh").read_text()
+        self.assertIn('export npm_config_prefix="$HOME/.node_modules"', setup)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_machine_local_skip_list_leaves_apps_uninstalled(self):
+        self.assertIn('cask "dropbox"', (self.repo / "Brewfile.apps").read_text())
+        result = self.run_setup("--dry-run", "--no-shell")
+        self.assertIn("env HOMEBREW_BUNDLE_CASK_SKIP= ", result.stdout)
+        self.assertNotIn("Skipping apps", result.stdout)
+        skip = self.home / ".config/dotfiles/skip-apps"
+        skip.parent.mkdir(parents=True)
+        skip.write_text("# not on this machine\ndropbox  # no cloud sync here\n\n  zen\n")
+        result = self.run_setup("--dry-run", "--no-shell")
+        self.assertIn("Skipping apps on this machine: dropbox zen", result.stdout)
+        self.assertIn("env HOMEBREW_BUNDLE_CASK_SKIP=dropbox\\ zen ", result.stdout)
+        self.assertIn("Brewfile.apps", result.stdout)
+        result = self.run_setup("--dry-run", "--no-shell", "--no-apps")
+        self.assertNotIn("Brewfile.apps", result.stdout)
 
     def test_pi_and_herdr_are_in_default_installation(self):
         entries = (self.repo / "Brewfile").read_text().splitlines()
         self.assertIn('brew "pi-coding-agent"', entries)
         self.assertIn('brew "herdr"', entries)
-        result = self.run_setup("--dry-run", "--no-shell")
+        result = self.run_setup("--dry-run", "--no-shell", "--no-apps")
         self.assertNotIn("Brewfile.apps", result.stdout)
         self.assertIn("/bin/pi --version", result.stdout)
         self.assertIn("/bin/herdr --version", result.stdout)
@@ -215,7 +356,7 @@ class SetupTests(unittest.TestCase):
 
     def test_full_dry_run_has_no_side_effects(self):
         (self.home / ".vimrc").write_text("untouched")
-        result = self.run_setup("--dry-run", "--apps")
+        result = self.run_setup("--dry-run")
         self.assertIn("Brewfile.apps", result.stdout)
         self.assertIn("DOTFILES_NVIM_STAGE=plugins", result.stdout)
         self.assertIn("DOTFILES_NVIM_STAGE=editor", result.stdout)
@@ -231,12 +372,20 @@ class SetupTests(unittest.TestCase):
         (self.home / ".local/bin").mkdir(parents=True)
         (self.home / ".cargo/bin").mkdir(parents=True)
         env = dict(self.env, XDG_CONFIG_HOME=str(self.home / ".config"))
+        # Start from an environment without compiler overrides, so the check
+        # below sees only what the config itself sets.
+        for key in ("LDFLAGS", "CPPFLAGS"):
+            env.pop(key, None)
+        env["PATH"] = os.pathsep.join(p for p in env["PATH"].split(os.pathsep) if "llvm" not in p)
         result = subprocess.run(
             [shutil.which("fish"), "-c",
              'false; fish_prompt; true; fish_prompt; fish_title; fish_title printf; '
              'test "$EDITOR" = nvim; and test "$GOBIN" = "$HOME/.local/bin"; '
              'and contains -- "$HOME/.local/bin" $PATH; '
-             'and contains -- "$HOME/.cargo/bin" $PATH'],
+             'and contains -- "$HOME/.cargo/bin" $PATH; '
+             # No global compiler overrides: Apple's toolchain builds native code.
+             'and not set -q LDFLAGS; and not set -q CPPFLAGS; '
+             'and not string match -q "*llvm*" -- $PATH'],
             cwd=self.base, env=env, capture_output=True, text=True, timeout=15,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -266,9 +415,9 @@ local ok, err = pcall(function()
   assert(vim.v.errmsg == '', vim.v.errmsg)
   vim.fn.PackInit()
   assert(vim.g['minpac#opt'].dir == vim.fn.expand('~/.vim'))
-  assert(vim.tbl_count(vim.g['minpac#pluglist']) == 9)
+  assert(vim.tbl_count(vim.g['minpac#pluglist']) == 7)
   assert(vim.g['minpac#pluglist']['nvim-treesitter/nvim-treesitter'].branch == 'main')
-  assert(#vim.g.dotfiles_treesitter_languages == 18)
+  assert(#vim.g.dotfiles_treesitter_languages == 19)
   assert(#vim.g.coc_global_extensions == 10)
 end)
 if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
@@ -288,12 +437,121 @@ if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @unittest.skipUnless(shutil.which("nvim"), "Neovim not installed")
+    def test_shady_rust_treesitter_links_load_through_linked_config(self):
+        self.run_setup("--links-only")
+        after = self.repo / ".vim/after/colors/shady.vim"
+        for linked in (self.home / ".vim", self.home / ".config/nvim"):
+            self.assertTrue((linked / "after/colors/shady.vim").samefile(after))
+        # Stand-in for the minpac-installed Shady (pack/ is never copied):
+        # only the groups the Rust links point at.
+        shady = self.repo / ".vim/pack/minpac/start/shady.vim/colors/shady.vim"
+        shady.parent.mkdir(parents=True)
+        shady.write_text("hi clear\nset background=dark\nlet g:colors_name = 'shady'\n"
+                         "hi Normal ctermfg=251\nhi Bright ctermfg=253\nhi Special ctermfg=109\n"
+                         "hi link Alternative Special\nhi Function ctermfg=248\nhi Type ctermfg=109\n"
+                         "hi link Label Alternative\n")
+        smoke = self.base / "shady.lua"
+        smoke.write_text("""
+local want = { ['@module.rust'] = 'Normal', ['@type.rust'] = 'Normal',
+  ['@variable.builtin.rust'] = 'Bright', ['@keyword.modifier.rust'] = 'Alternative',
+  ['@attribute.rust'] = 'Function', ['@attribute.builtin.rust'] = 'Function',
+  ['@type.go'] = 'Normal', ['@function.call.go'] = 'Normal',
+  ['@punctuation.bracket.go'] = 'Normal', ['@constant.builtin.go'] = 'Constant',
+  ['@character.printf'] = 'Special' }
+-- @shady.* captures are nocombine copies of their target group.
+local solo = { ['@shady.call.rust'] = 248, ['@shady.std_type.rust'] = 109,
+  ['@shady.self.rust'] = 253, ['@shady.plain.rust'] = 251,
+  ['@shady.label.go'] = 109, ['@shady.std_type.go'] = 109 }
+local function links(expect, label)
+  for group, target in pairs(want) do
+    local got = vim.api.nvim_get_hl(0, { name = group, link = true }).link
+    assert(got == (expect and target or nil), label .. ': ' .. group .. ' -> ' .. tostring(got))
+  end
+  for group, fg in pairs(solo) do
+    local h = vim.api.nvim_get_hl(0, { name = group, link = false })
+    local ok = expect and (h.ctermfg == fg and (h.cterm or {}).nocombine == true)
+      or (not expect and next(h) == nil)
+    assert(ok, label .. ': ' .. group .. ' ' .. vim.inspect(h))
+  end
+end
+local ok, err = pcall(function()
+  vim.o.background = 'dark'
+  vim.cmd('colorscheme shady');   links(true, 'colorscheme shady')
+  vim.o.background = 'light'
+  vim.cmd('colorscheme exposed'); links(false, 'light exposed')
+  vim.o.background = 'dark'
+  vim.cmd('colorscheme exposed')
+  assert(vim.g.colors_name == 'shady', 'exposed hands dark over to shady')
+  links(true, 'exposed to dark')
+end)
+if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
+""")
+        env = dict(self.env, XDG_CONFIG_HOME=str(self.home / ".config"),
+                   XDG_DATA_HOME=str(self.home / ".local/share"),
+                   XDG_STATE_HOME=str(self.home / ".local/state"),
+                   XDG_CACHE_HOME=str(self.home / ".cache"),
+                   DOTFILES_TEST_SCRIPT=str(smoke))
+        for key in ("NVIM_APPNAME", "VIMINIT", "EXINIT"):
+            env.pop(key, None)
+        result = subprocess.run(
+            [shutil.which("nvim"), "--headless", "-i", "NONE",
+             "--cmd", "let g:coc_start_at_startup = 0",
+             "-c", "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)"],
+            env=env, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("nvim"), "Neovim not installed")
+    def test_shady_query_extensions_are_linked_and_parse(self):
+        self.run_setup("--links-only")
+        for lang in ("rust", "go"):
+            query = self.repo / f".vim/after/queries/{lang}/highlights.scm"
+            for linked in (self.home / ".vim", self.home / ".config/nvim"):
+                self.assertTrue((linked / f"after/queries/{lang}/highlights.scm").samefile(query))
+        # The parsers and base queries come from nvim-treesitter's install
+        # directory, which only exists after a full setup.
+        site = Path.home() / ".local/share/nvim/site"
+        if not all((site / f"parser/{lang}.so").is_file() for lang in ("rust", "go")):
+            self.skipTest("nvim-treesitter Rust/Go parsers not installed")
+        smoke = self.base / "query.lua"
+        smoke.write_text("""
+local ok, err = pcall(function()
+  vim.opt.runtimepath:append(vim.env.DOTFILES_TS_SITE)
+  for lang, minimum in pairs({ rust = 10, go = 2 }) do
+    local files = vim.treesitter.query.get_files(lang, 'highlights')
+    assert(files[#files] == vim.fn.expand('~/.config/nvim/after/queries/' .. lang .. '/highlights.scm'),
+      vim.inspect(files))
+    local q = vim.treesitter.query.get(lang, 'highlights')
+    local shady = vim.tbl_filter(function(c) return c:match('^shady%.') end, q.captures)
+    assert(#shady >= minimum, lang .. ': ' .. vim.inspect(shady))
+  end
+end)
+if not ok then print(err); vim.cmd('cquit 1') else vim.cmd('qall!') end
+""")
+        env = dict(self.env, XDG_CONFIG_HOME=str(self.home / ".config"),
+                   XDG_DATA_HOME=str(self.home / ".local/share"),
+                   XDG_STATE_HOME=str(self.home / ".local/state"),
+                   XDG_CACHE_HOME=str(self.home / ".cache"),
+                   DOTFILES_TEST_SCRIPT=str(smoke), DOTFILES_TS_SITE=str(site))
+        for key in ("NVIM_APPNAME", "VIMINIT", "EXINIT"):
+            env.pop(key, None)
+        result = subprocess.run(
+            [shutil.which("nvim"), "--headless", "-i", "NONE",
+             "--cmd", "let g:coc_start_at_startup = 0",
+             "-c", "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)"],
+            env=env, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     @unittest.skipUnless(shutil.which("gopls"), "gopls not installed")
     def test_gopls_settings_match_installed_server_schema(self):
+        # gopls emits raw control characters (tabs) inside doc strings.
         api = json.loads(subprocess.check_output(
-            [shutil.which("gopls"), "api-json"], text=True, timeout=15))
+            [shutil.which("gopls"), "api-json"], text=True, timeout=15), strict=False)
+        # Strip whole-line comments only: "//" also occurs inside URL strings.
         settings = json.loads(re.sub(
-            r"//[^\n]*", "", (self.repo / ".vim/coc-settings.json").read_text()))
+            r"(?m)^\s*//[^\n]*", "", (self.repo / ".vim/coc-settings.json").read_text()))
         configured = settings["go.goplsOptions"]
         available = {option["Name"] for options in api["Options"].values()
                      for option in options}

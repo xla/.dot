@@ -7,9 +7,6 @@
 [apply]
 	whitespace = warn
 [color]
-	diff    = auto
-	status  = auto
-	branch  = auto
 	ui      = true
 [core]
 	editor = nvim

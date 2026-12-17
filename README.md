@@ -16,6 +16,28 @@ chrome and readable agent-state colors, with a real Pi-in-Herdr session test.
 for Neovim, Ghostty, Pi, and Herdr. All four follow system-aware terminal
 appearance, choosing Exposed in light mode and Shady in dark mode.
 
+## Shady for Rex
+
+Rex for macOS imports Ghostty themes directly. Use the existing
+[Shady palette](.config/ghostty/themes/shady) so Rex and Ghostty share the same
+terminal colors without maintaining two copies.
+
+In Rex, open **Settings → Themes → Import Theme**, choose
+`~/.dot/.config/ghostty/themes/shady` (adjust for your checkout location), then
+select **shady** under **Dark Mode → Dark theme**. Leave the light theme as-is.
+If Rex doesn't pick up Shady's selection colors, set the background to `#fffacd`
+and the foreground to `#000000` under **Settings → Terminal → Selection**.
+
+If Remote Control is already enabled, the CLI can import and select the theme
+in one step (run from the checkout with one Rex app connected):
+
+```sh
+rex do client.theme.import path="$PWD/.config/ghostty/themes/shady"
+```
+
+Rex stores the imported palette in the app, not in `init.lua`. Re-import the
+file after palette changes; `setup-macos.sh` does not change Rex's theme settings.
+
 ## Set up a Mac
 
 Clone this repository somewhere permanent, then run as your normal user:
@@ -34,7 +56,7 @@ Keep the checkout in place: your home configuration will be symlinked to it.
 Options:
 
 ```sh
-./setup-macos.sh --apps       # also install the GUI apps listed below
+./setup-macos.sh --no-apps    # skip the GUI apps listed below
 ./setup-macos.sh --no-shell   # install everything, but don't change your login shell
 ./setup-macos.sh --links-only # link configs only; no downloads, installs or shell changes
 ```
@@ -49,14 +71,16 @@ opens Apple's installer; finish it and rerun setup.
 ### What gets installed
 
 - **Homebrew** if missing, plus everything in `Brewfile`: fish, Neovim, Git, GitHub CLI (`gh`),
-  ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, LLVM,
+  ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, btop, fd,
   Tree-sitter CLI, Node/npm, Python, Go, golangci-lint, Terraform LS and LuaLS.
 - **Pi coding agent and Herdr** through Homebrew (`pi-coding-agent` and `herdr`),
-  included in the default installation without `--apps`. Setup checks that both
+  included in every installation, including `--no-apps`. Setup checks that both
   commands are available in fish and that their version commands succeed.
-- **Neovim's Python provider**: `pynvim` in `~/.venvs/neovim`. No packages are
-  installed into the system Python. Neovim >= 0.12 is required by the current
-  Tree-sitter plugin.
+- **Neovim's providers**: Python (`pynvim` in `~/.venvs/neovim`; nothing is
+  installed into the system Python), Ruby, Perl and Node.js (the `neovim` npm
+  package in `~/.node_modules`, which `g:node_host_prog` points at, so it works
+  outside fish too). Setup starts the Node.js host from a minimal environment to
+  check it. Neovim >= 0.12 is required by the current Tree-sitter plugin.
 - **Rust through rustup**: stable, rust-src, rustfmt, clippy and rust-analyzer.
   A broken legacy `~/.cargo/bin/rustup` symlink is backed up before reinstalling.
 - **Go tools in `~/.local/bin`**: gopls, goimports, gofumpt, staticcheck,
@@ -77,11 +101,15 @@ schema, with its private downloader disabled. Project ESLint/Prettier configs
 and dependencies still belong in each project's `package.json`. In particular,
 Prettier only formats projects with a config (`prettier.requireConfig`).
 
-`Brewfile.apps` is optional and installs only **Ghostty, Dropbox, BetterDisplay,
-ChatGPT, Zen Browser, Brave Browser and Firefox**. Existing app configurations
-are still linked even without `--apps`; kitty, Alacritty, Karabiner and VS Code
-are not installed by setup. If you install Karabiner separately, its
-input-monitoring/accessibility permissions must be approved in macOS.
+`Brewfile.apps` is installed by default (skip with `--no-apps`) and contains only **Ghostty, Dropbox, BetterDisplay,
+ChatGPT, Zen Browser, Brave Browser, Firefox, Alfred, Claude, Claude Code, Rectangle and LinearMouse**. Existing app configurations
+are still linked even with `--no-apps`. To leave out only some apps on one machine, list their casks,
+one per line, in `~/.config/dotfiles/skip-apps` (not tracked); setup passes them
+to `brew bundle` as `HOMEBREW_BUNDLE_CASK_SKIP`, so reruns don't reinstall them:
+
+```sh
+mkdir -p ~/.config/dotfiles && echo dropbox >> ~/.config/dotfiles/skip-apps
+```
 The terminal configs use **PragmataPro**, a commercial font: install your licensed
 copy separately, or change the configured font. It is not downloaded by setup.
 
@@ -89,21 +117,39 @@ copy separately, or change the configured font. It is not downloaded by setup.
 
 Setup links only the relevant, checked-in macOS configs:
 
-- `~/.bash_profile`, `~/.gitconfig`, `~/.dircolors`, `~/.vimrc`, and `~/.vim`.
+- `~/.gitconfig`, `~/.vimrc`, and `~/.vim`.
 - `~/.config/nvim` directly to the checkout's `.vim` directory. The shared
   `init.vim` points to `.vimrc`; Vim and Neovim share settings and plugin files.
 - `~/.config/git/ignore` (global ignore rules) and `~/.config/gh/config.yml`
   (GitHub CLI preferences, including `gh co` for `gh pr checkout`).
 - The tracked fish config, prompt/title functions and rustup startup file.
-- kitty, Ghostty (config and both Exposed/Shady themes), Alacritty (current TOML
-  and legacy YAML), htop and Karabiner.
-- `~/.cargo/config.toml` (its Linux-only target section has no effect on macOS).
-- VS Code settings in `~/Library/Application Support/Code/User/settings.json`.
+- Ghostty (config and both Exposed/Shady themes) and htop.
 
-The repository is authoritative for these managed configs, including Pi's
-`~/.pi/agent/settings.json`, both user themes, and `~/.config/herdr/config.toml`.
+The repository is authoritative for these managed configs, including both Pi
+user themes and `~/.config/herdr/config.toml`.
 Existing personal preferences in those files are backed up, not merged. Edit the
-checkout to customize them; changing a linked settings file changes the repo.
+checkout to customize them; changing a linked file changes the repo.
+
+Pi's `~/.pi/agent/settings.json` is the exception: Pi rewrites it (default
+model, changelog version), so it is a local file. Setup only merges the keys from
+`.pi/agent/settings.base.json` (the theme) into it and keeps everything else.
+
+Claude Code's `~/.claude/settings.json` is linked to `.claude/settings.json`
+(permissions, model, plugins, hooks, OpenRouter routing). Claude writes through
+the link, so changes it saves, such as `/model` or a plugin install, show up in
+`git status`; review them before committing. The file holds no credential:
+`apiKeyHelper` runs `~/.claude/api-key.sh`, which reads the OpenRouter key from
+the Keychain item `claude-code-openrouter`. Setup moves an
+`ANTHROPIC_AUTH_TOKEN` from an existing local `settings.json` into that item
+before linking, and otherwise prints how to add it:
+
+```sh
+security add-generic-password -U -a "$USER" -s claude-code-openrouter -w
+```
+
+Don't put credentials back into `env`: whatever Claude saves lands in this
+repository. Setup also links `~/.claude/statusline.sh`, a one-line status line
+showing model, folder, git branch, a context bar, session cost and duration.
 
 Existing files, directories and broken symlinks at those destinations are moved
 to `~/.dotfiles-backups/<timestamp>-<pid>/`, preserving their relative paths.
@@ -132,9 +178,8 @@ ssh-add --apple-use-keychain ~/.ssh/<your-key>
 ```
 
 Unless `--no-shell` is used, setup registers Homebrew fish in `/etc/shells` and
-sets it as your login shell. Open a new terminal after installation. The existing
-`.macos` preferences script is **not executed** (it includes broad system and
-security-related changes). Linux/X11/systemd/browser-profile files are not linked.
+sets it as your login shell. Open a new terminal after installation.
+Linux/X11/systemd/browser-profile files are not linked.
 
 ## Pi and Herdr
 

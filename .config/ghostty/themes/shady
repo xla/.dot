@@ -1,10 +1,10 @@
-# Ported from .config/kitty/kitty.conf.
+# Ported from the former kitty config (kitty.conf, since removed).
 background = #000000
 foreground = #ffffff
 cursor-color = #cd5c5c
 cursor-text = #000000
 
-# Kitty's default selection colors (not overridden in kitty.conf).
+# Kitty's default selection colors (the kitty config never overrode them).
 selection-foreground = #000000
 selection-background = #fffacd
 

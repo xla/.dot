@@ -26,11 +26,8 @@ if test (uname) = Darwin
     for brew_prefix in /opt/homebrew /usr/local
         if test -x $brew_prefix/bin/brew
             eval ($brew_prefix/bin/brew shellenv)
-            fish_add_path --global --move $brew_prefix/opt/llvm/bin \
-                $brew_prefix/opt/less/bin $brew_prefix/opt/python@3/libexec/bin \
-                $brew_prefix/bin $brew_prefix/sbin
-            set -gx LDFLAGS "-L$brew_prefix/opt/llvm/lib"
-            set -gx CPPFLAGS "-I$brew_prefix/opt/llvm/include"
+            fish_add_path --global --move $brew_prefix/opt/less/bin \
+                $brew_prefix/opt/python@3/libexec/bin $brew_prefix/bin $brew_prefix/sbin
             break
         end
     end

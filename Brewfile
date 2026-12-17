@@ -8,12 +8,17 @@ brew "fzy" # cloudhead/neovim-fuzzy uses fzy, not fzf
 brew "fzf"
 brew "less" # fish's LESS=--use-color needs GNU less
 brew "htop"
-brew "llvm"
-brew "tree-sitter" # nvim-treesitter parser generation (not the npm package)
+brew "btop"
+brew "fd"
+brew "tree"
+brew "tree-sitter-cli" # nvim-treesitter parser builds; the "tree-sitter" formula is only the library
 
 # Language runtimes / servers. Rust is managed separately by rustup.
 brew "node"
 brew "python"
+brew "ruby"  # Neovim Ruby provider (macOS system Ruby is too old/read-only)
+brew "perl"  # Neovim Perl provider
+brew "cpanminus"
 brew "go"
 brew "golangci-lint"
 brew "terraform-ls"
