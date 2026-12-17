@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit generated Exposed themes, actual config parsers, and live Neovim switching.
-Usage: python3 .config/exposed/validate.py [--run-dir PATH]
-Python 3.11+, Neovim, Ghostty, Herdr required. Does not change system appearance.
+Usage: python3 .config/exposed/validate.py
+Neovim and Ghostty required. Does not change system appearance.
 """
 import argparse
 import json
@@ -10,12 +10,10 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--run-dir', type=Path)
-args = parser.parse_args()
+parser.parse_args()
 
 def run(argv, **kwargs):
     return subprocess.run(argv, capture_output=True, text=True, check=True, timeout=25, **kwargs)
@@ -42,27 +40,8 @@ def contrast(a, b):
     return (hi + .05) / (lo + .05)
 
 assert contrast('#eeeeee', '#ffffff') < 4.5, 'Negative control: pale text on white fails'
-herdr = tomllib.loads((ROOT / '.config/herdr/config.toml').read_text())
-assert herdr['theme']['auto_switch'] is True
-assert (herdr['theme']['dark_name'], herdr['theme']['light_name']) == ('vesper', 'one-light')
-assert herdr['ui']['status_indicators'] == 'symbols'
-assert herdr['ui']['sidebar']['agents']['rows'][0] == ['state_icon', 'state_text']
-light = tomllib.loads((ROOT / '.config/herdr/themes/exposed.toml').read_text())
-dark = tomllib.loads((ROOT / '.config/herdr/themes/shady.toml').read_text())
-assert herdr['theme']['custom']['light'] == light and herdr['theme']['custom']['dark'] == dark
-assert set(light) == set(dark) and len(light) == 19
-surfaces = ['sidebar_bg', 'panel_bg', 'active_row_bg', 'selection_bg', 'surface0', 'surface1']
-foregrounds = set(light) - set(surfaces)
-pairs = [(contrast(light[fg], light[bg]), fg, bg) for fg in foregrounds for bg in surfaces]
-assert min(r for r, _, _ in pairs) >= 4.5, sorted(pairs)[:3]
-assert min(contrast(light['surface_dim'], light[bg]) for bg in surfaces) >= 3
-# Herdr's config-diagnostic banner uses panel_bg as foreground on yellow;
-# selection/status badges also reverse text/panel pairs. Check these usages.
-assert contrast(light['panel_bg'], light['yellow']) >= 4.5
-assert contrast(light['panel_bg'], light['text']) >= 4.5
-result = run(['herdr', 'config', 'check'], env={**os.environ, 'HERDR_CONFIG_PATH': str(ROOT / '.config/herdr/config.toml')})
-assert result.stdout.strip() == 'config: ok' and not result.stderr.strip()
-print(f'PASS Herdr: 19 Exposed overrides, native auto-switch configuration, {len(pairs)} text/border pairs; minimum {min(pairs)[0]:.2f}:1')
+# Light surfaces that ANSI text must stay readable on.
+surfaces = [hex_color(source['vars'][key]) for key in ('terminalBg', 'panel', 'selection')]
 
 ghostty = '/Applications/Ghostty.app/Contents/MacOS/ghostty'
 if not Path(ghostty).exists():
@@ -90,7 +69,7 @@ for i in range(16, 256):
     assert ansi[i] == hex_color(i), 'Keep extended palette exact'
 for i in range(16):
     for bg in surfaces:
-        assert contrast(ansi[i], light[bg]) >= 4.5, (i, bg)
+        assert contrast(ansi[i], bg) >= 4.5, (i, bg)
 for fg, bg in [('foreground', 'background'), ('selection-foreground', 'selection-background'), ('cursor-color', 'cursor-text')]:
     a = re.search(r'^' + fg + r' = (#[0-9a-f]{6})$', compiled['exposed'], re.M)
     b = re.search(r'^' + bg + r' = (#[0-9a-f]{6})$', compiled['exposed'], re.M)
@@ -137,28 +116,3 @@ with tempfile.TemporaryDirectory(prefix='exposed-nvim-') as temp:
         for group in ['Normal', 'Comment', 'Number', 'Type', 'Visual', 'Pmenu', 'CocFloating', 'CocErrorSign', '@keyword', '@markup.link']:
             assert group in highlights
     print(f'PASS live Neovim: native background light/dark/light reload, {len(phases[0]["highlights"])} resolved groups, {count} GUI/cterm contrast checks including installed plugins')
-
-if args.run_dir:
-    root = args.run_dir.resolve()
-    completed = json.loads((root / 'completed.json').read_text())
-    assert completed['turns'] == 4
-    expected = {'idle': 'idle', 'working': 'working', 'blocked': 'blocked', 'diff': 'working', 'error': 'working', 'settled': 'done'}
-    assert len(completed['observations']) == len(expected)
-    for observation in completed['observations']:
-        assert observation['theme'] == 'exposed', 'Automatic appearance detection selects Exposed'
-        pane = observation['pane']
-        label = observation['label']
-        states = ['idle', 'done'] if label == 'settled' else [expected[label]]
-        assert pane['agent'] == 'pi' and pane['agent_status'] in states, (label, pane['agent_status'])
-        assert pane['focused'] is False and pane['agent_session']['source'] == 'herdr:pi'
-    final = (root / 'settled.ansi').read_text()
-    for token in ['Exposed session complete', 'Ready for input.', 'fixture check failed', 'Command exited with code 1']:
-        assert token in final
-    for code in ['38;5;234m', '38;5;23m', '38;5;22m', '38;5;240m', '38;5;89m', '38;5;24m', '48;5;224m']:
-        assert '\x1b[' + code in final, f'Actual Herdr VT preserves {code}'
-    assert '\x1b[38;5;89m' in (root / 'blocked.ansi').read_text()
-    transcript = [json.loads(l) for f in (root / 'sessions').glob('*.jsonl') for l in f.read_text().splitlines()]
-    results = [j['message'] for j in transcript if j.get('message', {}).get('role') == 'toolResult']
-    assert [(m['toolName'], m['isError']) for m in results] == [('read', False), ('edit', False), ('bash', True)]
-    assert '"exposed"' in (root / 'sample.ts').read_text()
-    print('PASS real automatically selected Exposed Pi-in-Herdr session: read/edit/diff/error/Markdown/code/link, actual VT colors, simulated attention, lifecycle states, and preserved focus')

@@ -170,7 +170,6 @@ for file in \
     fish/functions/fish_prompt.fish fish/functions/fish_title.fish \
     ghostty/config.ghostty \
     ghostty/themes/exposed ghostty/themes/shady \
-    herdr/config.toml \
     htop/htoprc; do
     link "$ROOT/.config/$file" "$HOME/.config/$file"
 done
@@ -261,10 +260,6 @@ if [ "$LINKS_ONLY" -eq 1 ]; then
     exit 0
 fi
 
-log 'Herdr configuration and official Pi state integration'
-run "$BREW_PREFIX/bin/herdr" config check
-run env PI_CODING_AGENT_DIR="$HOME/.pi/agent" "$BREW_PREFIX/bin/herdr" integration install pi
-
 log 'Neovim Python provider'
 run mkdir -p "$HOME/.local/bin" "$HOME/.vim/tmp/swap" "$HOME/.vim/tmp/undo"
 run "$PYTHON_BIN/python" -m venv "$HOME/.venvs/neovim"
@@ -335,7 +330,7 @@ done
 
 log 'Checking fish and toolchain startup'
 run "$BREW_PREFIX/bin/fish" --no-execute "$ROOT/.config/fish/config.fish"
-run "$BREW_PREFIX/bin/fish" -c 'for tool in pi herdr gh nvim node npm python3 rg fzy fzf tree-sitter terraform-ls lua-language-server gopls goimports gofumpt staticcheck govulncheck dlv gotests gomodifytags impl gotestsum golangci-lint cargo rustc rust-analyzer rustfmt bacon taplo; command -q $tool; or exit 1; end'
+run "$BREW_PREFIX/bin/fish" -c 'for tool in pi gh nvim node npm python3 rg fzy fzf tree-sitter terraform-ls lua-language-server gopls goimports gofumpt staticcheck govulncheck dlv gotests gomodifytags impl gotestsum golangci-lint cargo rustc rust-analyzer rustfmt bacon taplo; command -q $tool; or exit 1; end'
 run "$HOME/.venvs/neovim/bin/python" -c 'import pynvim'
 run env GEM_HOME="$HOME/.local/share/gem/ruby" "$HOME/.local/share/gem/ruby/bin/neovim-ruby-host" --version
 run env PERL5LIB="$HOME/perl5/lib/perl5" "$BREW_PREFIX/opt/perl/bin/perl" -MNeovim::Ext -e 1
@@ -348,7 +343,6 @@ run env -i HOME="$HOME" TERM=dumb PATH="$BREW_PREFIX/bin:/usr/bin:/bin" "$BREW_P
 run "$HOME/.cargo/bin/rust-analyzer" --version
 run "$HOME/.local/bin/gopls" version
 run "$BREW_PREFIX/bin/pi" --version
-run "$BREW_PREFIX/bin/herdr" --version
 run "$BREW_PREFIX/bin/gh" --version
 
 if [ "$CHANGE_SHELL" -eq 1 ]; then

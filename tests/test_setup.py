@@ -151,7 +151,7 @@ class SetupTests(unittest.TestCase):
         self.assertIn('brew "gh"', (self.repo / "Brewfile").read_text().splitlines())
         result = self.run_setup("--dry-run", "--no-shell")
         self.assertIn("/bin/gh --version", result.stdout)
-        self.assertIn("for tool in pi herdr gh", result.stdout.replace("\\ ", " "))
+        self.assertIn("for tool in pi gh", result.stdout.replace("\\ ", " "))
         self.assertNotIn("auth login", result.stdout)
         self.assertEqual(list(self.home.iterdir()), [])
 
@@ -181,7 +181,6 @@ class SetupTests(unittest.TestCase):
         settings = self.home / ".pi/agent/settings.json"
         self.assertFalse(settings.is_symlink())
         self.assertEqual(json.loads(settings.read_text()), {"theme": "exposed/shady"})
-        self.assertTrue((self.home / ".config/herdr/config.toml").is_symlink())
 
     def test_pi_settings_are_local_and_keep_model_choices(self):
         settings = self.home / ".pi/agent/settings.json"
@@ -258,15 +257,13 @@ class SetupTests(unittest.TestCase):
 
     def test_repo_agent_configs_override_preferences_but_preserve_state(self):
         managed = (".pi/agent/themes/exposed.json",
-                   ".pi/agent/themes/shady.json", ".config/herdr/config.toml")
-        state = (".pi/agent/auth.json", ".pi/agent/sessions/local.jsonl",
-                 ".config/herdr/session.json", ".config/herdr/herdr-server.log")
+                   ".pi/agent/themes/shady.json")
+        state = (".pi/agent/auth.json", ".pi/agent/sessions/local.jsonl")
         for relative in managed + state:
             target = self.home / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("old local contents")
-        result = self.run_setup("--links-only")
-        self.assertNotIn("integration install", result.stdout)
+        self.run_setup("--links-only")
         backups = list((self.home / ".dotfiles-backups").iterdir())
         self.assertEqual(len(backups), 1)
         for relative in managed:
@@ -278,9 +275,6 @@ class SetupTests(unittest.TestCase):
             self.assertFalse((self.repo / relative).exists())
         self.run_setup("--links-only")
         self.assertEqual(list((self.home / ".dotfiles-backups").iterdir()), backups)
-        dry = self.run_setup("--dry-run", "--no-shell")
-        self.assertIn("herdr config check", dry.stdout)
-        self.assertIn("herdr integration install pi", dry.stdout)
 
     @unittest.skipUnless(shutil.which("fish"), "fish not installed")
     def test_homebrew_node_takes_precedence_over_local_node(self):
@@ -372,15 +366,13 @@ class SetupTests(unittest.TestCase):
         result = self.run_setup("--dry-run", "--no-shell", "--no-apps")
         self.assertNotIn("Brewfile.apps", result.stdout)
 
-    def test_pi_and_herdr_are_in_default_installation(self):
+    def test_pi_is_in_default_installation(self):
         entries = (self.repo / "Brewfile").read_text().splitlines()
         self.assertIn('brew "pi-coding-agent"', entries)
-        self.assertIn('brew "herdr"', entries)
         result = self.run_setup("--dry-run", "--no-shell", "--no-apps")
         self.assertNotIn("Brewfile.apps", result.stdout)
         self.assertIn("/bin/pi --version", result.stdout)
-        self.assertIn("/bin/herdr --version", result.stdout)
-        self.assertIn("for tool in pi herdr", result.stdout.replace("\\ ", " "))
+        self.assertIn("for tool in pi gh", result.stdout.replace("\\ ", " "))
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_full_dry_run_has_no_side_effects(self):

@@ -9,11 +9,8 @@ native LSP), and Tree-sitter. The setup supports Apple Silicon and Intel Macs.
 highlighting rules. See that guide for installation, role mappings, limitations,
 and validation commands.
 
-[Shady for Herdr](.config/herdr/README.md) gives the session manager matching
-chrome and readable agent-state colors, with a real Pi-in-Herdr session test.
-
 [Exposed](.config/exposed/README.md) is the contrast-audited light counterpart
-for Neovim, Ghostty, Pi, and Herdr. All four follow system-aware terminal
+for Neovim, Ghostty, and Pi. All three follow system-aware terminal
 appearance, choosing Exposed in light mode and Shady in dark mode.
 
 ## Shady for Rex
@@ -73,9 +70,9 @@ opens Apple's installer; finish it and rerun setup.
 - **Homebrew** if missing, plus everything in `Brewfile`: fish, Neovim, Git, GitHub CLI (`gh`),
   ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, btop, fd,
   Tree-sitter CLI, Node/npm, Python, Go, golangci-lint, Terraform LS and LuaLS.
-- **Pi coding agent and Herdr** through Homebrew (`pi-coding-agent` and `herdr`),
-  included in every installation, including `--no-apps`. Setup checks that both
-  commands are available in fish and that their version commands succeed.
+- **Pi coding agent** through Homebrew (`pi-coding-agent`), included in every
+  installation, including `--no-apps`. Setup checks that `pi` is available in
+  fish and that its version command succeeds.
 - **Neovim's providers**: Python (`pynvim` in `~/.venvs/neovim`; nothing is
   installed into the system Python), Ruby, Perl and Node.js (the `neovim` npm
   package in `~/.node_modules`, which `g:node_host_prog` points at, so it works
@@ -126,7 +123,7 @@ Setup links only the relevant, checked-in macOS configs:
 - Ghostty (config and both Exposed/Shady themes) and htop.
 
 The repository is authoritative for these managed configs, including both Pi
-user themes and `~/.config/herdr/config.toml`.
+user themes.
 Existing personal preferences in those files are backed up, not merged. Edit the
 checkout to customize them; changing a linked file changes the repo.
 
@@ -181,28 +178,23 @@ Unless `--no-shell` is used, setup registers Homebrew fish in `/etc/shells` and
 sets it as your login shell. Open a new terminal after installation.
 Linux/X11/systemd/browser-profile files are not linked.
 
-## Pi and Herdr
+## Pi
 
 After setup, run `pi` in a project directory. Use `/login` inside Pi to connect
-your model provider; setup does not configure credentials. Start Herdr with
-`herdr`. Setup links the repository's Pi settings and themes and Herdr config,
-selecting **Exposed in light mode and Shady in dark mode** by default. Full setup
-also validates Herdr's config and runs `herdr integration install pi` for official
-agent lifecycle reporting. `--links-only` applies the configs without installing
-the integration.
+your model provider; setup does not configure credentials. Setup links the
+repository's Pi settings and themes, selecting **Exposed in light mode and Shady
+in dark mode** by default.
 
-Pi credentials, sessions, other extensions, and Herdr sockets/logs/session state
-are left untouched: setup replaces only the named config/theme files, never the
-whole agent or Herdr directory. Run `/reload` in existing Pi sessions after setup;
-restart Herdr or run `herdr server reload-config` to apply settings to a running
-server. See the [Pi theme guide](.pi/README.md#install-and-select) and
-[Herdr guide](.config/herdr/README.md#install) for details.
+Pi credentials, sessions, and extensions are left untouched: setup replaces only
+the named theme files and merges base settings, never the whole agent directory.
+Run `/reload` in existing Pi sessions after setup. See the
+[Pi theme guide](.pi/README.md#install-and-select) for details.
 
-Both tools are managed by Homebrew; rerunning setup updates them along with the
-other Homebrew packages. To update only these tools, use:
+Pi is managed by Homebrew; rerunning setup updates it along with the other
+Homebrew packages. To update only Pi, use:
 
 ```sh
-brew upgrade pi-coding-agent herdr
+brew upgrade pi-coding-agent
 ```
 
 ## Verify and maintain Neovim

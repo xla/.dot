@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise actual Neovim and Pi TUIs under an isolated terminal protocol emulator.
 Sends light → dark → light Mode 2031 notifications and answers OSC color queries.
-No system preference changes, model calls, real terminal input, or Herdr controls.
+No system preference changes, model calls, or real terminal input.
 Run as a background task; typically completes in a few seconds.
 """
 import errno
@@ -31,7 +31,7 @@ export default function(pi: ExtensionAPI) {
     streamSimple() { throw new Error("Appearance probe must never call a model"); }
   });
   pi.on("session_start", (_event, ctx) => {
-    timer = setInterval(() => writeFileSync(process.env.EXPOSED_PROBE_FILE!, JSON.stringify({theme:ctx.ui.theme.name,mode:ctx.mode,herdr:process.env.HERDR_ENV,tty:process.stdin.isTTY})), 100);
+    timer = setInterval(() => writeFileSync(process.env.EXPOSED_PROBE_FILE!, JSON.stringify({theme:ctx.ui.theme.name,mode:ctx.mode,tty:process.stdin.isTTY})), 100);
   });
   pi.on("session_shutdown", () => { if (timer) clearInterval(timer); });
 }
@@ -130,7 +130,7 @@ def exercise(name, argv, env, status):
 def main():
     with tempfile.TemporaryDirectory(prefix='exposed-terminal-') as temp:
         temp = Path(temp)
-        env = {k: v for k, v in os.environ.items() if not k.startswith('HERDR_') and k not in ['PI_SESSION_FILE', 'PI_SESSION_ID']}
+        env = {k: v for k, v in os.environ.items() if k not in ['PI_SESSION_FILE', 'PI_SESSION_ID']}
         env.update(TERM='xterm-256color', COLORTERM='truecolor', COLORFGBG='0;15', PI_OFFLINE='1')
         state = temp / 'nvim.json'
         lua = f'vim.fn.timer_start(100,function() vim.fn.writefile({{vim.json.encode({{theme=vim.g.colors_name}})}},{json.dumps(str(state))}) end,{{["repeat"]=-1}})'

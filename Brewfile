@@ -24,6 +24,5 @@ brew "golangci-lint"
 brew "terraform-ls"
 brew "lua-language-server"
 
-# Terminal coding agents and agent multiplexer.
+# Terminal coding agent.
 brew "pi-coding-agent"
-brew "herdr"

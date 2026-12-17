@@ -41,34 +41,6 @@ works in every project and does not create a duplicate Shady resource in this
 checkout. Pi watches that user-level filename for theme updates; `/reload`
 explicitly refreshes it if a symlink target edit is not noticed.
 
-## Live switching inside Herdr
-
-Herdr 0.9.3 can forward the light/dark notification before refreshing its pane
-colors. Pi's first query then sees the old background, making it look as though
-`/reload` is needed after every appearance change. Install the small metadata
-retry extension alongside the themes:
-
-```sh
-mkdir -p ~/.pi/agent/extensions
-ln -s "$PWD/.pi/agent/extensions/appearance-sync.ts" ~/.pi/agent/extensions/appearance-sync.ts
-```
-
-Inspect an existing destination before replacing it. **Run `/reload` once** in
-an already-open session to load the extension. Subsequent system appearance
-changes switch Exposed/Shady automatically, without reload.
-
-The extension applies only to interactive terminal sessions with `HERDR_ENV=1`.
-It retries the existing appearance report at 250 ms and 1 s so Pi's native theme
-controller reads the refreshed colors. It never changes the saved theme,
-forces a selection, polls system preferences, reloads extensions, or sends user
-input. Manual/fixed themes are respected; pasted control sequences are ignored;
-shutdown/reload/session replacement remove its observer and timers.
-
-See [the full-path regression](../.config/exposed/README.md#native-live-switching-regression)
-for the real Herdr client/server negative control, light → dark → light test,
-and manual-theme check. This workaround can be removed after an upstream
-notification-ordering fix is verified.
-
 ## Palette and rules
 
 - Keep the terminal's background (black in the existing terminal setup).
@@ -78,7 +50,7 @@ notification-ordering fix is verified.
   a subdued `#27131b` background so errors do not look like successful output.
 - Use Shady-family maroon, aquamarine, moccasin, and light blue for errors,
   additions/success, warnings, and links. Errors and removed lines lift the
-  original maroon to `#d76b91` for readable small text, shared with Herdr.
+  original maroon to `#d76b91` for readable small text.
 - Keep dim comments and structural details dim, as in Shady; this intentionally
   does not brighten every role to a minimum-contrast accessibility palette.
 
@@ -110,8 +82,7 @@ colors. Named ANSI colors use explicit RGB from your terminal palette: otherwise
 Pi's HTML export interprets index 9 as generic bright red rather than your
 maroon. The original ANSI 9 maroon is retained as the source variable `red`,
 but the `attention` variable brightens errors and removed lines: original
-`#b03060` is only 3.07:1 on tool panels, while `#d76b91` is 5.71:1. The brighter
-color is shared with the [Herdr Shady theme](../.config/herdr/README.md).
+`#b03060` is only 3.07:1 on tool panels, while `#d76b91` is 5.71:1.
 These RGB colors are exact in truecolor terminals and approximate in
 256-color-only terminals. No terminal capability override is installed.
 
@@ -180,8 +151,6 @@ Validated against Pi **1.0.4** and the local live Neovim configuration:
   reports one Shady theme and no theme diagnostics.
 - Pi activation returns success and retains the Shady name (no fallback).
 - HTML colors resolve correctly, including the contrast-adjusted maroon.
-- A real Pi TUI inside Herdr additionally exercises tool calls, diffs, failed
-  tools, code, links, and official lifecycle reports; see the Herdr guide.
 
 An already-running session still needs `/reload` to apply newly saved settings;
 that UI action is not performed by the validation script.
