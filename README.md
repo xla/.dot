@@ -166,7 +166,7 @@ Pi and Claude Code write to their own settings files. Setup (including
 | Tracked defaults | Local file | Managed preferences |
 | --- | --- | --- |
 | `.pi/agent/settings.base.json` | `~/.pi/agent/settings.json` | Theme |
-| `.claude/settings.base.json` | `~/.claude/settings.json` | Status line, output style, theme, editor mode |
+| `.claude/settings.base.json` | `~/.claude/settings.json` | No commit attribution, status line, output style, theme, editor mode |
 
 Base values win on each run. Other keys, including nested preferences, stay
 local. Setup never copies settings back into Git. To share a preference, edit

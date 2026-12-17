@@ -198,7 +198,8 @@ class SetupTests(unittest.TestCase):
 
     def test_claude_fresh_install_only_manages_portable_preferences(self):
         base = json.loads((self.repo / ".claude/settings.base.json").read_text())
-        self.assertEqual(set(base), {"statusLine", "outputStyle", "theme", "editorMode"})
+        self.assertEqual(set(base), {"attribution", "statusLine", "outputStyle", "theme", "editorMode"})
+        self.assertEqual(base["attribution"]["commit"], "")
         self.assertEqual(base["statusLine"]["command"], "~/.claude/statusline.sh")
         result = self.run_setup("--links-only")
         self.assertNotIn("openrouter", result.stdout.lower())

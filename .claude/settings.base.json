@@ -1,4 +1,7 @@
 {
+  "attribution": {
+    "commit": ""
+  },
   "statusLine": {
     "type": "command",
     "command": "~/.claude/statusline.sh",
