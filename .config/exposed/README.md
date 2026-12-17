@@ -53,11 +53,10 @@ still use the host terminal defaults.
 
 ## Diagnosing Ghostty colour loss
 
-While the problem is visible, **before reloading settings**, run this in the
-**affected terminal**:
+Before reloading settings, open the checkout in the affected terminal and run:
 
 ```sh
-python3 ~/.config/ghostty/check-colours.py --json
+python3 .config/ghostty/check-colours.py --json
 ```
 
 This makes read-only OSC foreground/background/ANSI queries and an appearance
@@ -78,10 +77,10 @@ and note whether the problem affects a plain shell, Neovim, or Pi, and
 whether the switch came from macOS Appearance or an application's theme menu.
 This distinction is needed before choosing a terminal or application fix.
 
-The diagnostic's offline tests use only private PTYs:
+Run the offline tests from the checkout. They use private pseudoterminals.
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ~/.config/ghostty/tests -v
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .config/ghostty/tests -v
 ```
 
 ## Contrast contract
