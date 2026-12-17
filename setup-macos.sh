@@ -248,7 +248,11 @@ if [ "$DRY_RUN" -eq 0 ] && ! "$SECURITY" find-generic-password -s "$CLAUDE_KEYCH
     printf '  security add-generic-password -U -a "$USER" -s %s -w\n' "$CLAUDE_KEYCHAIN_SERVICE"
 fi
 # Link each skill individually so locally installed skills (e.g. rex) survive.
-for skill in conventional-commit unslop; do
+old_rust_skill="$HOME/.agents/skills/rust-style"
+if [ -L "$old_rust_skill" ] && [ "$(readlink "$old_rust_skill")" = "$ROOT/.agents/skills/rust-style" ]; then
+    backup "$old_rust_skill"
+fi
+for skill in conventional-commit xla-rust-style unslop; do
     link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"
 done
 

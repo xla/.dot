@@ -1,0 +1,3 @@
+[workspace]
+members = ["parcel", "parcel-cli"]
+resolver = "2"

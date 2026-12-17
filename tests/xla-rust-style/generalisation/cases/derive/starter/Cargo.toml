@@ -1,0 +1,11 @@
+[package]
+name = "derive"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+derive = ["dep:tag-derive"]
+
+[dependencies]
+tag-derive = { path = "tag-derive", optional = true }

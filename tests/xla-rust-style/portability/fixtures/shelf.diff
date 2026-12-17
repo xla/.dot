@@ -1,0 +1,83 @@
+--- starter/src/lib.rs
++++ candidate/src/lib.rs
+@@ -1,2 +1,5 @@
+ mod label;
+ pub use label::Id as LabelId;
++
++mod shelf;
++pub use shelf::{Error as ShelfError, Id as ShelfId};
+--- starter/src/shelf.rs
++++ candidate/src/shelf.rs
+@@ -0,0 +1,72 @@
++use std::str::FromStr;
++
++#[derive(Debug, Eq, PartialEq)]
++pub enum Error {
++    Empty,
++    Invalid,
++}
++
++/// One to eight uppercase ASCII letters or digits.
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub struct Id(String);
++
++impl TryFrom<&str> for Id {
++    type Error = Error;
++
++    fn try_from(value: &str) -> Result<Self, Self::Error> {
++        if value.is_empty() {
++            return Err(Error::Empty);
++        }
++
++        if value.len() > 8
++            || !value
++                .bytes()
++                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
++        {
++            return Err(Error::Invalid);
++        }
++
++        Ok(Self(value.to_owned()))
++    }
++}
++
++impl FromStr for Id {
++    type Err = Error;
++
++    fn from_str(value: &str) -> Result<Self, Self::Err> {
++        Self::try_from(value)
++    }
++}
++
++impl Id {
++    pub fn as_str(&self) -> &str {
++        &self.0
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{Error, Id};
++
++    #[test]
++    fn preserves_spelling() {
++        for value in ["A", "0", "001A9Z87"] {
++            assert_eq!(Id::try_from(value).unwrap().as_str(), value);
++            assert_eq!(value.parse::<Id>().unwrap().as_str(), value);
++        }
++    }
++
++    #[test]
++    fn rejects_empty() {
++        assert_eq!(Id::try_from(""), Err(Error::Empty));
++        assert_eq!("".parse::<Id>(), Err(Error::Empty));
++    }
++
++    #[test]
++    fn rejects_invalid() {
++        for value in ["123456789", "a", "A-B", "A ", "É", "１"] {
++            assert_eq!(Id::try_from(value), Err(Error::Invalid));
++            assert_eq!(value.parse::<Id>(), Err(Error::Invalid));
++        }
++    }
++}

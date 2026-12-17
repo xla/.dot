@@ -28,6 +28,7 @@ class SetupTests(unittest.TestCase):
         ).decode().split("\0")
         sources = set(tracked) | {
             "setup-macos.sh", "Brewfile", "Brewfile.apps",
+            ".agents/skills/xla-rust-style/SKILL.md",
             "scripts/bootstrap-nvim.lua",
             ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
             ".claude/settings.json", ".claude/statusline.sh", ".claude/api-key.sh",
@@ -97,6 +98,34 @@ class SetupTests(unittest.TestCase):
         self.assertTrue((backup[0] / ".gitconfig").is_symlink())
         self.run_setup("--links-only")
         self.assertEqual(list((self.home / ".dotfiles-backups").iterdir()), backup)
+
+    def test_xla_rust_style_links_without_replacing_other_skills(self):
+        skills = self.home / ".agents/skills"
+        local = skills / "local/SKILL.md"
+        local.parent.mkdir(parents=True)
+        local.write_text("local skill")
+        for _ in range(2):
+            self.run_setup("--links-only")
+            source = self.repo / ".agents/skills/xla-rust-style"
+            self.assertEqual((skills / "xla-rust-style").resolve(), source)
+            self.assertTrue((skills / "xla-rust-style/SKILL.md").is_file())
+            self.assertEqual(local.read_text(), "local skill")
+
+    def test_xla_rust_style_retires_only_the_old_setup_link(self):
+        old = self.home / ".agents/skills/rust-style"
+        old.parent.mkdir(parents=True)
+        old.symlink_to(self.repo / ".agents/skills/rust-style")
+        self.run_setup("--links-only")
+        self.assertFalse(old.is_symlink())
+        backups = list((self.home / ".dotfiles-backups").iterdir())
+        self.assertEqual(len(backups), 1)
+        saved = backups[0] / ".agents/skills/rust-style"
+        self.assertEqual(os.readlink(saved), str(self.repo / ".agents/skills/rust-style"))
+
+        local = self.home / "my-rust-skill"
+        old.symlink_to(local)
+        self.run_setup("--links-only")
+        self.assertEqual(os.readlink(old), str(local))
 
     def test_git_and_gh_configs_preserve_auth_and_back_up_preferences(self):
         for relative in (".config/git/ignore", ".config/gh/config.yml"):

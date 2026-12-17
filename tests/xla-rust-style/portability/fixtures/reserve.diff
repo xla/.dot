@@ -1,0 +1,70 @@
+--- starter/src/lib.rs
++++ candidate/src/lib.rs
+@@ -24,4 +24,67 @@
+     pub fn reserved(&self) -> u32 {
+         self.reserved
+     }
++
++    pub fn reserve(&mut self, quantity: u32) -> Result<(), ReserveError> {
++        if quantity == 0 {
++            return Err(ReserveError::Zero);
++        }
++
++        if quantity > self.available {
++            return Err(ReserveError::Insufficient {
++                available: self.available,
++                requested: quantity,
++            });
++        }
++
++        self.available -= quantity;
++        self.reserved += quantity;
++
++        Ok(())
++    }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::{ReserveError, Stock};
++
++    #[test]
++    fn reserve() {
++        let mut stock = Stock::new(5);
++
++        assert_eq!(stock.reserve(2), Ok(()));
++        assert_eq!(stock.available(), 3);
++        assert_eq!(stock.reserved(), 2);
++
++        assert_eq!(stock.reserve(3), Ok(()));
++        assert_eq!(stock.available(), 0);
++        assert_eq!(stock.reserved(), 5);
++    }
++
++    #[test]
++    fn reserve_rejects_zero() {
++        let mut stock = Stock::new(5);
++
++        assert_eq!(stock.reserve(0), Err(ReserveError::Zero));
++        assert_eq!(stock.available(), 5);
++        assert_eq!(stock.reserved(), 0);
++    }
++
++    #[test]
++    fn reserve_rejects_insufficient_stock() {
++        let mut stock = Stock::new(5);
++        stock.reserve(2).unwrap();
++
++        let result = stock.reserve(4);
++
++        assert_eq!(
++            result,
++            Err(ReserveError::Insufficient {
++                available: 3,
++                requested: 4,
++            })
++        );
++        assert_eq!(stock.available(), 3);
++        assert_eq!(stock.reserved(), 2);
++    }
++}

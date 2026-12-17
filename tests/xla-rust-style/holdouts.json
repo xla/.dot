@@ -1,0 +1,28 @@
+{
+  "data": {
+    "axum": {
+      "nameWithOwner": "tokio-rs/axum",
+      "defaultBranchRef": {
+        "target": {
+          "oid": "8fefe6eabf9958e163a21293e4a1b02b44e8afd6"
+        }
+      }
+    },
+    "ripgrep": {
+      "nameWithOwner": "BurntSushi/ripgrep",
+      "defaultBranchRef": {
+        "target": {
+          "oid": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f"
+        }
+      }
+    },
+    "thiserror": {
+      "nameWithOwner": "dtolnay/thiserror",
+      "defaultBranchRef": {
+        "target": {
+          "oid": "03042ace0b96464ee6a5798763cda772a06b1259"
+        }
+      }
+    }
+  }
+}

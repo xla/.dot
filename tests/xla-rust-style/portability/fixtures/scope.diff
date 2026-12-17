@@ -1,0 +1,13 @@
+--- starter/src/bounds.rs
++++ candidate/src/bounds.rs
+@@ -7,5 +7,9 @@
+     let start = max(a.start, b.start);
+     let end = min(a.end, b.end);
+ 
+-    start <= span.start && span.start + span.len < end
++    let Some(span_end) = span.start.checked_add(span.len) else {
++        return false;
++    };
++
++    start <= span.start && span_end <= end
+ }
