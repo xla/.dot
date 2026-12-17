@@ -55,7 +55,7 @@ Options:
 ```sh
 ./setup-macos.sh --no-apps    # skip the GUI apps listed below
 ./setup-macos.sh --no-shell   # install everything, but don't change your login shell
-./setup-macos.sh --links-only # link configs only; no downloads, installs or shell changes
+./setup-macos.sh --links-only # link configs and merge settings; no installs or shell changes
 ```
 
 `--dry-run` can be combined with any option and makes no changes. You can rerun
@@ -68,7 +68,7 @@ opens Apple's installer; finish it and rerun setup.
 ### What gets installed
 
 - **Homebrew** if missing, plus everything in `Brewfile`: fish, Neovim, Git, GitHub CLI (`gh`),
-  ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, btop, fd,
+  ripgrep, **fzy** (required by `neovim-fuzzy`), fzf, GNU less, htop, btop, fd, jq,
   Tree-sitter CLI, Node/npm, Python, Go, golangci-lint, Terraform LS and LuaLS.
 - **Pi coding agent** through Homebrew (`pi-coding-agent`), included in every
   installation, including `--no-apps`. Setup checks that `pi` is available in
@@ -121,34 +121,14 @@ Setup links only the relevant, checked-in macOS configs:
   (GitHub CLI preferences, including `gh co` for `gh pr checkout`).
 - The tracked fish config, prompt/title functions and rustup startup file.
 - Ghostty (config and both Exposed/Shady themes) and htop.
+- Claude Code's `~/.claude/statusline.sh` (requires `jq`) and both Pi themes.
 
 The repository is authoritative for these managed configs, including both Pi
 user themes.
 Existing personal preferences in those files are backed up, not merged. Edit the
 checkout to customize them; changing a linked file changes the repo.
 
-Pi's `~/.pi/agent/settings.json` is the exception: Pi rewrites it (default
-model, changelog version), so it is a local file. Setup only merges the keys from
-`.pi/agent/settings.base.json` (the theme) into it and keeps everything else.
-
-Claude Code's `~/.claude/settings.json` is linked to `.claude/settings.json`
-(permissions, model, plugins, hooks, OpenRouter routing). Claude writes through
-the link, so changes it saves, such as `/model` or a plugin install, show up in
-`git status`; review them before committing. The file holds no credential:
-`apiKeyHelper` runs `~/.claude/api-key.sh`, which reads the OpenRouter key from
-the Keychain item `claude-code-openrouter`. Setup moves an
-`ANTHROPIC_AUTH_TOKEN` from an existing local `settings.json` into that item
-before linking, and otherwise prints how to add it:
-
-```sh
-security add-generic-password -U -a "$USER" -s claude-code-openrouter -w
-```
-
-Don't put credentials back into `env`: whatever Claude saves lands in this
-repository. Setup also links `~/.claude/statusline.sh`, a one-line status line
-showing model, folder, git branch, a context bar, session cost and duration.
-
-Existing files, directories and broken symlinks at those destinations are moved
+Existing files, directories and broken symlinks at link destinations are moved
 to `~/.dotfiles-backups/<timestamp>-<pid>/`, preserving their relative paths.
 Correct links are left alone on subsequent runs. To undo a link, remove that
 symlink and move the corresponding backup back to its original location.
@@ -178,12 +158,38 @@ Unless `--no-shell` is used, setup registers Homebrew fish in `/etc/shells` and
 sets it as your login shell. Open a new terminal after installation.
 Linux/X11/systemd/browser-profile files are not linked.
 
+### Local agent settings
+
+Pi and Claude Code write to their own settings files. Setup (including
+`--links-only`) merges these public defaults into **regular, owner-only files**:
+
+| Tracked defaults | Local file | Managed preferences |
+| --- | --- | --- |
+| `.pi/agent/settings.base.json` | `~/.pi/agent/settings.json` | Theme |
+| `.claude/settings.base.json` | `~/.claude/settings.json` | Status line, output style, theme, editor mode |
+
+Base values win on each run. Other keys, including nested preferences, stay
+local. Setup never copies settings back into Git. To share a preference, edit
+the base deliberately and rerun `./setup-macos.sh --links-only`.
+
+**Upgrading from the old Claude symlink:** Before pulling the change that
+removes `.claude/settings.json`, save a private copy of `~/.claude/settings.json`
+outside the checkout. Setup replaces readable legacy links with local files
+and preserves their settings. A broken link has no recoverable contents, so
+setup seeds only the base. Restore any missing private preferences from your
+copy into the local file, not the checkout.
+
+Configure Claude's provider, models, environment, permissions, hooks, plugins
+and marketplaces locally. Setup does not configure authentication, inspect the
+Keychain or replace an existing API key helper. Keep credentials in a credential
+store. The optional `.claude/api-key.sh` helper is not installed on new Macs.
+
 ## Pi
 
 After setup, run `pi` in a project directory. Use `/login` inside Pi to connect
 your model provider; setup does not configure credentials. Setup links the
-repository's Pi settings and themes, selecting **Exposed in light mode and Shady
-in dark mode** by default.
+repository's Pi themes and merges the theme setting, selecting **Exposed in
+light mode and Shady in dark mode** by default.
 
 Pi credentials, sessions, and extensions are left untouched: setup replaces only
 the named theme files and merges base settings, never the whole agent directory.

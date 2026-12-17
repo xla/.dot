@@ -31,8 +31,10 @@ class SetupTests(unittest.TestCase):
             ".agents/skills/xla-rust-style/SKILL.md",
             "scripts/bootstrap-nvim.lua",
             ".config/git/ignore", ".config/gh/config.yml", ".pi/agent/settings.base.json",
-            ".claude/settings.json", ".claude/statusline.sh", ".claude/api-key.sh",
+            ".claude/settings.base.json", ".claude/statusline.sh",
         }
+        # Never copy private settings, even with the old paths still in the index.
+        sources.difference_update({".claude/settings.json", ".claude/settings.local.json"})
         for relative in filter(None, sources):
             source = ROOT / relative
             target = self.repo / relative
@@ -51,17 +53,8 @@ class SetupTests(unittest.TestCase):
             path = self.bin / name
             path.write_text("#!/bin/sh\n" + body + "\n")
             path.chmod(0o755)
-        # Never touch the real Keychain: a stub security records its stdin
-        # and knows only the items it was given.
-        self.keychain = self.base / "keychain.log"
-        security = self.base / "security"
-        security.write_text('#!/bin/sh\n'
-                            'case "$1" in -i) cat >> "$KEYCHAIN_LOG" ;; '
-                            'find-generic-password) test -s "$KEYCHAIN_LOG" ;; esac\n')
-        security.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home),
-                        PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
-                        DOTFILES_SECURITY=str(security), KEYCHAIN_LOG=str(self.keychain))
+                        PATH=str(self.bin) + os.pathsep + os.environ["PATH"])
 
     def run_setup(self, *args, success=True):
         result = subprocess.run(
@@ -203,45 +196,77 @@ class SetupTests(unittest.TestCase):
                          {"theme": "exposed/shady", "defaultModel": "mine"})
         self.assertEqual(json.loads(legacy.read_text()), {"defaultModel": "mine"})
 
-    def test_claude_settings_are_linked_and_token_moves_to_keychain(self):
+    def test_claude_fresh_install_only_manages_portable_preferences(self):
+        base = json.loads((self.repo / ".claude/settings.base.json").read_text())
+        self.assertEqual(set(base), {"statusLine", "outputStyle", "theme", "editorMode"})
+        self.assertEqual(base["statusLine"]["command"], "~/.claude/statusline.sh")
+        result = self.run_setup("--links-only")
+        self.assertNotIn("openrouter", result.stdout.lower())
         settings = self.home / ".claude/settings.json"
-        settings.parent.mkdir(parents=True)
-        local = json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": "sk-or-test"}, "model": "mine"})
-        settings.write_text(local)
-        result = self.run_setup("--links-only")
-        self.assertNotIn("sk-or-test", result.stdout + result.stderr)
-        for name in ("settings.json", "api-key.sh", "statusline.sh"):
-            self.assertEqual((self.home / ".claude" / name).resolve(),
-                             self.repo / ".claude" / name)
-        # The token went to security on stdin, and the old file is backed up.
-        command = self.keychain.read_text()
-        self.assertIn("-s claude-code-openrouter", command)
-        self.assertIn('-w "sk-or-test"', command)
-        backups = list((self.home / ".dotfiles-backups").glob("*/.claude/settings.json"))
-        self.assertEqual([b.read_text() for b in backups], [local])
-        # Linked now: a rerun migrates nothing and leaves the link alone.
-        self.keychain.unlink()
-        result = self.run_setup("--links-only")
-        self.assertFalse(self.keychain.exists())
-        self.assertIn("Already linked: " + str(settings), result.stdout)
-        self.assertIn("security add-generic-password", result.stdout)
+        self.assertFalse(settings.is_symlink())
+        self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(settings.read_text()), base)
+        self.assertEqual((settings.parent / "statusline.sh").resolve(),
+                         self.repo / ".claude/statusline.sh")
+        self.assertFalse((settings.parent / "api-key.sh").is_symlink())
+        for name in ("settings.json", "settings.local.json"):
+            subprocess.run(["git", "check-ignore", "--no-index", "-q", f".claude/{name}"],
+                           cwd=ROOT, check=True)
 
-    def test_claude_settings_without_token_need_no_keychain_write(self):
+    def test_claude_private_settings_survive_migration_and_reruns(self):
         settings = self.home / ".claude/settings.json"
-        settings.parent.mkdir(parents=True)
-        settings.write_text(json.dumps({"model": "mine"}))
-        self.run_setup("--links-only")
-        self.assertFalse(self.keychain.exists())
+        settings.parent.mkdir()
+        base = self.repo / ".claude/settings.base.json"
+        original = base.read_bytes()
+        private = {
+            "model": "mine", "modelSettings": {"mine": {"effortLevel": "high"}},
+            "env": {"ANTHROPIC_AUTH_TOKEN": "private-value"}, "apiKeyHelper": "local",
+            "autoMode": {"environment": ["private-value"], "soft_deny": ["local-rule"]},
+            "permissions": {"allow": ["local-rule"]}, "hooks": {"SessionStart": []},
+            "enabledPlugins": {"private-plugin": True}, "extraKnownMarketplaces": {},
+        }
+        legacy = self.repo / ".claude/settings.json"
+        old = json.dumps(dict(private, theme="old", statusLine={"custom": True}))
+        legacy.write_text(old)
+        settings.symlink_to(legacy)
+        helper = settings.parent / "api-key.sh"
+        helper.write_text("local helper")
+        self.run_setup("--dry-run", "--links-only")
         self.assertTrue(settings.is_symlink())
+        expected = dict(private, **json.loads(original))
+        expected["statusLine"]["custom"] = True
+        for run in range(3):
+            if run == 1:
+                expected["newLocalSetting"] = "added by Claude"
+                settings.write_text(json.dumps(dict(expected, theme="old")))
+            result = self.run_setup("--links-only")
+            self.assertNotIn("private-value", result.stdout + result.stderr)
+            self.assertFalse(settings.is_symlink())
+            self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(settings.read_text()), expected)
+            self.assertEqual(helper.read_text(), "local helper")
+            self.assertEqual(legacy.read_text(), old)
+            self.assertEqual(base.read_bytes(), original)
 
-    def test_claude_tracked_settings_hold_no_credentials(self):
-        text = (ROOT / ".claude/settings.json").read_text()
-        settings = json.loads(text)
-        self.assertNotIn("sk-", text)
-        self.assertEqual(settings["apiKeyHelper"], "~/.claude/api-key.sh")
-        secret = re.compile(r"TOKEN|KEY|SECRET|PASSWORD")
-        self.assertEqual({k: v for k, v in settings.get("env", {}).items()
-                          if secret.search(k) and v}, {})
+    def test_claude_broken_link_and_invalid_json(self):
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir()
+        legacy = self.repo / ".claude/settings.json"
+        settings.symlink_to(legacy)
+        self.run_setup("--links-only")
+        self.assertFalse(settings.is_symlink())
+        self.assertFalse(legacy.exists())
+        self.assertEqual(json.loads(settings.read_text()),
+                         json.loads((self.repo / ".claude/settings.base.json").read_text()))
+        settings.write_text("invalid JSON")
+        self.run_setup("--links-only", success=False)
+        self.assertEqual(settings.read_text(), "invalid JSON")
+
+    def test_claude_directory_link_cannot_put_private_settings_in_checkout(self):
+        (self.home / ".claude").symlink_to(self.repo / ".claude")
+        result = self.run_setup("--links-only", success=False)
+        self.assertIn("Refusing to store private settings", result.stderr)
+        self.assertFalse((self.repo / ".claude/settings.json").exists())
 
     @unittest.skipUnless(shutil.which("jq"), "jq not installed")
     def test_claude_statusline_renders_one_line(self):

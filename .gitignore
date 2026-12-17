@@ -6,6 +6,10 @@
 .config/fish/fish_variables
 .config/fish/fish_history
 
+# Claude Code's writable settings are private, including project overrides.
+/.claude/settings.json
+/.claude/settings.local.json
+
 # GitHub CLI authentication stays local.
 .config/gh/hosts.yml
 

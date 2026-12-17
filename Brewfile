@@ -11,6 +11,7 @@ brew "htop"
 brew "btop"
 brew "fd"
 brew "tree"
+brew "jq" # Claude Code status line
 brew "tree-sitter-cli" # nvim-treesitter parser builds; the "tree-sitter" formula is only the library
 
 # Language runtimes / servers. Rust is managed separately by rustup.

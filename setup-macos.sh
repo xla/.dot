@@ -15,7 +15,7 @@ usage() {
         'Usage: ./setup-macos.sh [--dry-run] [--links-only] [--no-apps] [--no-shell]' \
         '' \
         '  --dry-run     Print actions without changing anything (works on any OS).' \
-        '  --links-only  Only link configs; do not install tools or change the shell.' \
+        '  --links-only  Link configs and merge local settings; no installs or shell changes.' \
         '  --no-apps     Skip Ghostty, Dropbox, BetterDisplay, ChatGPT, Zen, Brave, Firefox, Alfred, Claude, Claude Code, Rectangle and LinearMouse.' \
         '                To skip only some on this machine, list their casks in ~/.config/dotfiles/skip-apps.' \
         '  --no-shell    Do not register fish or change your login shell.' \
@@ -176,8 +176,8 @@ done
 for file in themes/exposed.json themes/shady.json; do
     link "$ROOT/.pi/agent/$file" "$HOME/.pi/agent/$file"
 done
-# Pi rewrites its settings.json (model, changelog version), so it is a local
-# copy seeded with only the repo's base settings; other keys are preserved.
+# Both agents rewrite settings.json. Merge only the public preferences and
+# replace the directory entry atomically, never writing through a legacy link.
 seed_settings() {
     local base="$1" target="$2"
     if [ ! -e "$base" ]; then
@@ -185,67 +185,54 @@ seed_settings() {
         exit 1
     fi
     run mkdir -p "$(dirname "$target")"
-    if [ -L "$target" ] && [ ! -e "$target" ]; then
-        run rm "$target"
-    elif [ -L "$target" ]; then
-        # Replace a legacy symlink with a regular copy of its current contents.
-        run cp "$target" "$target.tmp"
-        run mv -f "$target.tmp" "$target"
-    fi
-    run python3 - "$base" "$target" <<'PY'
-import json, os, sys
-base, target = sys.argv[1:]
-settings = {}
-if os.path.exists(target):
-    with open(target) as f:
-        settings = json.load(f)
-settings.update(json.load(open(base)))
-with open(target, "w") as f:
-    json.dump(settings, f, indent=2)
-    f.write("\n")
+    run python3 - "$ROOT" "$base" "$target" <<'PY'
+import json, os, sys, tempfile
+from pathlib import Path
+
+root, base, target = map(Path, sys.argv[1:])
+parent = target.parent.resolve()
+if parent == root or root in parent.parents:
+    sys.exit(f"Refusing to store private settings inside the checkout: {target}")
+
+def read_settings(path):
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        sys.exit(f"Expected a JSON object in {path}")
+    return data
+
+def merge(local, managed):
+    result = local.copy()
+    for key, value in managed.items():
+        if isinstance(value, dict) and isinstance(local.get(key), dict):
+            value = merge(local[key], value)
+        result[key] = value
+    return result
+
+try:
+    local = read_settings(target)
+except FileNotFoundError:
+    local = {}  # Fresh install or dangling legacy symlink.
+settings = merge(local, read_settings(base))
+if target.is_file() and not target.is_symlink() and settings == local:
+    info = target.stat()
+    if info.st_nlink == 1 and info.st_mode & 0o777 == 0o600:
+        sys.exit(0)
+
+# NamedTemporaryFile is owner-only even with a permissive umask.
+with tempfile.NamedTemporaryFile(dir=parent, mode="w", delete=False) as tmp:
+    try:
+        json.dump(settings, tmp, indent=2)
+        tmp.write("\n")
+        tmp.close()
+        os.replace(tmp.name, target)
+    finally:
+        if os.path.exists(tmp.name):
+            os.unlink(tmp.name)
 PY
 }
 seed_settings "$ROOT/.pi/agent/settings.base.json" "$HOME/.pi/agent/settings.json"
-# Claude Code's settings.json is linked: Claude writes through the link, so
-# changes it saves (model, plugins, permissions) show up in this repository.
-# It holds no credential: api-key.sh (apiKeyHelper) reads the OpenRouter key
-# from the Keychain. Move a token out of a local settings.json first, since
-# linking replaces that file (the file itself is kept in the backups).
-SECURITY="${DOTFILES_SECURITY:-/usr/bin/security}"
-CLAUDE_KEYCHAIN_SERVICE=claude-code-openrouter
-migrate_claude_token() {
-    local settings="$HOME/.claude/settings.json"
-    if [ ! -f "$settings" ] || [ -L "$settings" ]; then return; fi
-    if [ "$DRY_RUN" -eq 1 ]; then
-        printf 'Would move ANTHROPIC_AUTH_TOKEN from %s into the Keychain, if set.\n' "$settings"
-        return
-    fi
-    # The token goes to security on stdin, never on a command line.
-    python3 - "$settings" "$SECURITY" "$CLAUDE_KEYCHAIN_SERVICE" <<'PY'
-import getpass, json, subprocess, sys
-settings, security, service = sys.argv[1:]
-try:
-    token = (json.load(open(settings)).get("env") or {}).get("ANTHROPIC_AUTH_TOKEN")
-except (OSError, ValueError):
-    token = None
-if not token:
-    sys.exit(0)
-if any(c in token for c in '"\\\n'):
-    sys.exit("ANTHROPIC_AUTH_TOKEN has unexpected characters; add it to the Keychain by hand.")
-command = ('add-generic-password -U -a "%s" -s %s -l "Claude Code OpenRouter key" '
-           '-T /usr/bin/security -w "%s"\n' % (getpass.getuser(), service, token))
-subprocess.run([security, "-i"], input=command, text=True, check=True, capture_output=True)
-print("Moved ANTHROPIC_AUTH_TOKEN from %s into the Keychain (%s)." % (settings, service))
-PY
-}
-migrate_claude_token
+seed_settings "$ROOT/.claude/settings.base.json" "$HOME/.claude/settings.json"
 link "$ROOT/.claude/statusline.sh" "$HOME/.claude/statusline.sh"
-link "$ROOT/.claude/api-key.sh" "$HOME/.claude/api-key.sh"
-link "$ROOT/.claude/settings.json" "$HOME/.claude/settings.json"
-if [ "$DRY_RUN" -eq 0 ] && ! "$SECURITY" find-generic-password -s "$CLAUDE_KEYCHAIN_SERVICE" >/dev/null 2>&1; then
-    printf 'Claude Code has no OpenRouter key yet. Add it (prompts for the value):\n'
-    printf '  security add-generic-password -U -a "$USER" -s %s -w\n' "$CLAUDE_KEYCHAIN_SERVICE"
-fi
 # Link each skill individually so locally installed skills (e.g. rex) survive.
 old_rust_skill="$HOME/.agents/skills/rust-style"
 if [ -L "$old_rust_skill" ] && [ "$(readlink "$old_rust_skill")" = "$ROOT/.agents/skills/rust-style" ]; then
