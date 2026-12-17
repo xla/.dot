@@ -104,6 +104,33 @@ class SetupTests(unittest.TestCase):
             self.assertTrue((skills / "xla-rust-style/SKILL.md").is_file())
             self.assertEqual(local.read_text(), "local skill")
 
+    def test_claude_shares_general_skills_and_backs_up_existing_directory(self):
+        skills = self.home / ".agents/skills"
+        claude = self.home / ".claude/skills"
+        previous = claude / "private/SKILL.md"
+        previous.parent.mkdir(parents=True)
+        previous.write_text("Claude only")
+        new = self.repo / ".agents/skills/new-skill/SKILL.md"
+        new.parent.mkdir()
+        new.write_text("shared")
+        self.run_setup("--dry-run", "--links-only")
+        self.assertFalse(skills.exists())
+        self.assertEqual(previous.read_text(), "Claude only")
+        for _ in range(2):
+            self.run_setup("--links-only")
+            self.assertTrue(claude.is_symlink())
+            self.assertEqual(claude.resolve(), skills)
+            self.assertFalse((self.repo / ".claude/skills").is_symlink())
+            self.assertEqual((claude / "new-skill/SKILL.md").resolve(), new)
+            self.assertFalse(previous.exists())
+            saved = list((self.home / ".dotfiles-backups").glob("*/.claude/skills/private/SKILL.md"))
+            self.assertEqual([p.read_text() for p in saved], ["Claude only"])
+        local = skills / "local/SKILL.md"
+        local.parent.mkdir()
+        local.write_text("installed later")
+        self.assertEqual((claude / "local/SKILL.md").read_text(), "installed later")
+        self.assertFalse((self.repo / ".agents/skills/local").exists())
+
     def test_xla_rust_style_retires_only_the_old_setup_link(self):
         old = self.home / ".agents/skills/rust-style"
         old.parent.mkdir(parents=True)

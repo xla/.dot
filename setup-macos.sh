@@ -51,11 +51,14 @@ backup() {
     fi
 }
 link() {
-    local source="$1" target="$2"
-    if [ ! -e "$source" ]; then
-        printf 'Missing source: %s\n' "$source" >&2
+    if [ ! -e "$1" ]; then
+        printf 'Missing source: %s\n' "$1" >&2
         exit 1
     fi
+    install_link "$1" "$2"
+}
+install_link() {
+    local source="$1" target="$2"
     # Also handles an existing ~/.config symlink into this repository.
     if [ "$source" -ef "$target" ]; then
         printf 'Already linked: %s\n' "$target"
@@ -238,9 +241,13 @@ old_rust_skill="$HOME/.agents/skills/rust-style"
 if [ -L "$old_rust_skill" ] && [ "$(readlink "$old_rust_skill")" = "$ROOT/.agents/skills/rust-style" ]; then
     backup "$old_rust_skill"
 fi
-for skill in conventional-commit xla-rust-style unslop; do
-    link "$ROOT/.agents/skills/$skill" "$HOME/.agents/skills/$skill"
+run mkdir -p "$HOME/.agents/skills"
+for skill in "$ROOT"/.agents/skills/*; do
+    [ -f "$skill/SKILL.md" ] || continue
+    link "$skill" "$HOME/.agents/skills/${skill##*/}"
 done
+# The shared directory is created above, so it may not exist during a dry run.
+install_link "$HOME/.agents/skills" "$HOME/.claude/skills"
 
 if [ "$LINKS_ONLY" -eq 1 ]; then
     log "Configs linked. Backups (if needed): $BACKUP_ROOT"

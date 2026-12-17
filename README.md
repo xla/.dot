@@ -158,6 +158,18 @@ Unless `--no-shell` is used, setup registers Homebrew fish in `/etc/shells` and
 sets it as your login shell. Open a new terminal after installation.
 Linux/X11/systemd/browser-profile files are not linked.
 
+### Shared agent skills
+
+Claude Code uses `~/.claude/skills` → `~/.agents/skills`. Skills installed in
+`~/.agents/skills` are available to Claude without a second copy. Setup backs
+up an existing Claude skills directory before linking it. To keep any
+Claude-only skills available, copy them from the backup into `~/.agents/skills`
+after reviewing them for sharing with other agents.
+
+To publish a general skill, add `.agents/skills/<name>/SKILL.md` and rerun
+`./setup-macos.sh --links-only`. Setup discovers and links each skill separately,
+leaving other locally installed skills in place.
+
 ### Local agent settings
 
 Pi and Claude Code write to their own settings files. Setup (including
