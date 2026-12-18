@@ -226,7 +226,7 @@ class SetupTests(unittest.TestCase):
     def test_claude_fresh_install_only_manages_portable_preferences(self):
         base = json.loads((self.repo / ".claude/settings.base.json").read_text())
         self.assertEqual(set(base), {"attribution", "statusLine", "outputStyle", "theme", "editorMode"})
-        self.assertEqual(base["attribution"]["commit"], "")
+        self.assertEqual(base["attribution"], {"commit": "", "pr": ""})
         self.assertEqual(base["statusLine"]["command"], "~/.claude/statusline.sh")
         result = self.run_setup("--links-only")
         self.assertNotIn("openrouter", result.stdout.lower())
@@ -254,7 +254,8 @@ class SetupTests(unittest.TestCase):
             "enabledPlugins": {"private-plugin": True}, "extraKnownMarketplaces": {},
         }
         legacy = self.repo / ".claude/settings.json"
-        old = json.dumps(dict(private, theme="old", statusLine={"custom": True}))
+        old = json.dumps(dict(private, theme="old", statusLine={"custom": True},
+                              attribution={"pr": "Generated with Claude Code"}))
         legacy.write_text(old)
         settings.symlink_to(legacy)
         helper = settings.parent / "api-key.sh"
